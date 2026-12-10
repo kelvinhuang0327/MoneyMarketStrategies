@@ -1,0 +1,115 @@
+# Research Evidence Manifest — Design (Not Yet Implemented)
+
+> Status: design proposal only. No code in this repository currently writes or
+> verifies a manifest. The Research Evidence Kernel remains unimplemented, as
+> stated in the README. This document exists so that implementation, when
+> authorized, starts from an agreed shape instead of ad-hoc fields.
+
+## Problem
+
+`npm run inspect:research-run -- --compare-to <dir>` reports `SAME` /
+`DIFFERENT` from exact file-content SHA-256 hashes computed at inspection
+time. That proves two directories hold identical bytes *now*; it does not
+prove what produced them. A run directory today carries no self-describing
+record of:
+
+- which code revision and command produced the artifacts;
+- which input datasets (and which versions/hashes of them) were consumed;
+- which parameters were in effect;
+- whether a file was modified after the run.
+
+A manifest closes that gap without changing any research or simulator logic:
+it is an additional, append-only record written next to the existing four
+canonical artifacts.
+
+## Canonical artifacts today
+
+The inspector (`scripts/inspectTwResearchRun.mjs`) inventories exactly:
+
+1. `tw_strategy_research_study_v1.json`
+2. `tw_strategy_research_study_v1.md`
+3. `mms_per_symbol_logistic_challenger_v1.json`
+4. `mms_prediction_retraining_result_v1.json`
+
+A future manifest (suggested name: `research_evidence_manifest_v1.json`)
+would be a fifth sibling file. Until it exists, inspectors must keep
+treating its absence as normal, not as an error.
+
+## Proposed manifest fields
+
+```jsonc
+{
+  "schemaVersion": 1,
+  "kind": "RESEARCH_EVIDENCE_MANIFEST",
+  "diagnosticOnly": true,
+  "run": {
+    "command": "npm run research:tw",
+    "startedAt": "<ISO-8601 UTC>",
+    "finishedAt": "<ISO-8601 UTC>",
+    "gitCommit": "<full commit SHA of the producing checkout>",
+    "gitDirty": false,
+    "nodeVersion": "<process.version>"
+  },
+  "inputs": [
+    {
+      "role": "<e.g. ohlcv-export>",
+      "path": "<repo-relative path, never an absolute local path>",
+      "sha256": "<hex digest of exact file bytes>",
+      "byteCount": 0
+    }
+  ],
+  "parameters": {
+    // Every effective parameter, after defaults are resolved.
+    // Defaults must be recorded explicitly; "absent" must never mean
+    // "whatever the default was that day".
+  },
+  "artifacts": [
+    {
+      "filename": "tw_strategy_research_study_v1.json",
+      "sha256": "<hex digest of exact file bytes>",
+      "byteCount": 0
+    }
+    // ... one entry per canonical artifact, sorted by filename
+  ]
+}
+```
+
+## Rules for a future implementation
+
+1. **Hash exact bytes.** Digests cover the file bytes as written — no
+   newline normalization, no JSON re-serialization. This matches the
+   inspector's current SHA-256 semantics.
+2. **No self-hash.** The manifest does not contain its own digest. If
+   tamper-evidence for the manifest itself is ever needed, record its digest
+   in the experiment registry, not inside the file.
+3. **Deterministic ordering.** `inputs` and `artifacts` are sorted by
+   path/filename so two equivalent runs diff cleanly.
+4. **No secrets, no absolute paths.** Repo-relative paths only; never record
+   environment variables, tokens, or home-directory paths.
+5. **Diagnostic-only labelling.** `diagnosticOnly: true` is mandatory and
+   must survive copying. A manifest is research evidence, not a trading
+   signal and not investment advice.
+6. **Fail closed on mismatch.** A verifier that finds a digest or byte-count
+   mismatch reports `MISMATCH` per file; it must not silently re-hash and
+   declare the run valid.
+7. **Version, don't mutate.** Any field change bumps `schemaVersion` (and
+   the filename suffix). Old manifests stay readable.
+
+## Verification sketch (future)
+
+1. Read the manifest; reject unknown `schemaVersion`.
+2. For each `artifacts[]` entry, recompute SHA-256 and byte count of the
+   sibling file; report `MATCH` / `MISMATCH` / `MISSING` per file.
+3. Optionally re-check `inputs[]` digests against the current checkout and
+   report drift separately from artifact integrity.
+4. Print `gitCommit` and `gitDirty` so a reader can reproduce the run from
+   the pinned revision.
+
+## Out of scope
+
+- Signing / PKI, remote attestation, or a production database.
+- Changing strategy, simulator, or cost-model logic.
+- Declaring one run "better" than another — comparison stays descriptive.
+
+See also: [research-conclusion-disclosure-template.md](research-conclusion-disclosure-template.md)
+for how conclusions drawn from a run should be written up.

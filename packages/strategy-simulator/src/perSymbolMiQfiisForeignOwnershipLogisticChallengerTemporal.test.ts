@@ -54,9 +54,28 @@ function loadCanonicalInput(): MiQfiisForeignOwnershipTemporalInput {
   };
 }
 
+// One canonical replay takes ~66s locally (measured 2026-12-10), so running
+// it three times across this file pushed the determinism test (two replays)
+// past its 120s timeout. Share the first canonical result between the two
+// heavy tests; the determinism test still performs one fresh independent
+// replay and compares it against the shared run, so its assertions are
+// unchanged.
+let canonicalResult:
+  | ReturnType<typeof runPerSymbolMiQfiisForeignOwnershipLogisticChallengerTemporal>
+  | undefined;
+
+function runCanonicalOnce(): ReturnType<
+  typeof runPerSymbolMiQfiisForeignOwnershipLogisticChallengerTemporal
+> {
+  canonicalResult ??= runPerSymbolMiQfiisForeignOwnershipLogisticChallengerTemporal(
+    loadCanonicalInput(),
+  );
+  return canonicalResult;
+}
+
 describe("0056 MI_QFIIS foreign ownership temporal challenger", () => {
   it("evaluates the canonical four cutoffs with identical control/challenger populations", () => {
-    const result = runPerSymbolMiQfiisForeignOwnershipLogisticChallengerTemporal(loadCanonicalInput());
+    const result = runCanonicalOnce();
 
     expect(result.symbol).toBe("0056");
     expect(result.classification).toBe("MMS_0056_MI_QFIIS_FOREIGN_OWNERSHIP_FEATURE_CHALLENGER_V1_READY_FOR_CTO_REVIEW");
@@ -111,10 +130,9 @@ describe("0056 MI_QFIIS foreign ownership temporal challenger", () => {
   }, 120_000);
 
   it("replays deterministically with fixed cost and no final-test tuning", () => {
-    const input = loadCanonicalInput();
-    const first = runPerSymbolMiQfiisForeignOwnershipLogisticChallengerTemporal(input);
+    const first = runCanonicalOnce();
     const second = runPerSymbolMiQfiisForeignOwnershipLogisticChallengerTemporal({
-      ...input,
+      ...loadCanonicalInput(),
       targetSymbol: "0056",
     });
 
@@ -124,7 +142,11 @@ describe("0056 MI_QFIIS foreign ownership temporal challenger", () => {
     expect(second.promotionDecision).toBe("do_not_promote");
     expect(second.guardrails.supportsAutomaticPromotion).toBe(false);
     expect(second.featureNames).toHaveLength(8);
-  }, 120_000);
+    // 180s: in a full-file run this test performs one fresh replay (~66s
+    // locally), but run in isolation it also computes the shared first run
+    // (~133s for two replays), and CI wall time inflates under parallel
+    // test files. Scoped to this test only.
+  }, 180_000);
 
   it("fails closed before fitting when the requested symbol and MI_QFIIS records are mixed", () => {
     const input = loadCanonicalInput();

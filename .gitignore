@@ -1,10 +1,14 @@
 node_modules/
+*.tsbuildinfo
+*.log
+.DS_Store
 .migration-backup/
 data/private/stock-research-inputs-v1/
 dist/
 coverage/
 .env
 .env.*
+!.env.example
 outputs/.rawcache/
 outputs/mms-tw-strategy-research-run-v1/
 outputs/mms-tw-temporal-robustness-v1/
