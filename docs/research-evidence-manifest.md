@@ -1,7 +1,8 @@
 # Research Evidence Manifest — Design (Not Yet Implemented)
 
-> Status: design proposal only. No code in this repository currently writes or
-> verifies a manifest. The Research Evidence Kernel remains unimplemented, as
+> Status: design proposal; a schema validator exists at
+> `scripts/validateResearchEvidenceManifest.mjs` (with tests). No code
+> currently writes a manifest or verifies artifact digests. The Research Evidence Kernel remains unimplemented, as
 > stated in the README. This document exists so that implementation, when
 > authorized, starts from an agreed shape instead of ad-hoc fields.
 
