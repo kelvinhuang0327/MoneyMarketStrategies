@@ -1,10 +1,11 @@
-# Research Evidence Manifest — Design (Not Yet Implemented)
+# Research Evidence Manifest — Design
 
-> Status: design proposal; a schema validator exists at
-> `scripts/validateResearchEvidenceManifest.mjs` and an artifact digest
-> verifier at `scripts/verifyResearchEvidenceManifest.mjs` (both with
-> tests). No code currently writes a manifest, and input-digest
-> re-checking is not implemented. The Research Evidence Kernel remains unimplemented, as
+> Status: a schema validator exists at
+> `scripts/validateResearchEvidenceManifest.mjs`, an artifact digest
+> verifier at `scripts/verifyResearchEvidenceManifest.mjs`, and a writer
+> at `scripts/writeResearchEvidenceManifest.mjs` (all with tests).
+> Input-digest re-checking is not implemented, and no research run writes
+> a manifest automatically yet. The Research Evidence Kernel remains unimplemented, as
 > stated in the README. This document exists so that implementation, when
 > authorized, starts from an agreed shape instead of ad-hoc fields.
 
@@ -34,9 +35,14 @@ The inspector (`scripts/inspectTwResearchRun.mjs`) inventories exactly:
 3. `mms_per_symbol_logistic_challenger_v1.json`
 4. `mms_prediction_retraining_result_v1.json`
 
-A future manifest (suggested name: `research_evidence_manifest_v1.json`)
-would be a fifth sibling file. Until it exists, inspectors must keep
-treating its absence as normal, not as an error.
+A manifest (`research_evidence_manifest_v1.json`, written by
+`npm run write:evidence-manifest -- --artifact-dir <dir> --artifact <filename>...
+--command <cmd> [--input role=repo-relative-path...] [--parameters-json <json>]`)
+would be a fifth sibling file. The writer hashes exact bytes, sorts
+inputs/artifacts, validates against the schema, digest-verifies before an
+atomic write, and refuses to overwrite an existing manifest without
+`--force`. Until a run writes one, inspectors must keep treating its
+absence as normal, not as an error.
 
 ## Proposed manifest fields
 

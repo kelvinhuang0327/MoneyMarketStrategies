@@ -12,8 +12,8 @@ import { validateResearchEvidenceManifest } from "./validateResearchEvidenceMani
  * each sibling artifact file (exact bytes, no normalization) and report
  * MATCH / MISMATCH / MISSING per file. Fails closed: a schema-invalid
  * manifest yields errors and no artifact results.
- * Input-digest re-checking (sketch step 3) and manifest writing remain
- * unimplemented.
+ * Input-digest re-checking (sketch step 3) remains unimplemented.
+ * Manifest writing lives in scripts/writeResearchEvidenceManifest.mjs.
  */
 export function verifyResearchEvidenceManifest(manifest, manifestDir) {
   const errors = validateResearchEvidenceManifest(manifest);
