@@ -13,6 +13,9 @@ map is deliberately small:
 - `@mms/research-runner` coordinates deterministic research studies.
 - `@mms/strategy-simulator` replays single-symbol, non-overlapping long/cash
   strategies against a cost-matched always-long benchmark.
+- `@mms/execution-gateway` holds order-intent gateway contracts and durable
+  orchestration code.
+- `@mms/paper-trading` holds paper/research session and diagnostic code.
 
 The current foundation is diagnostic-only and research-only. Historical replay
 positions are research evidence, not current trading signals. The platform does
@@ -85,6 +88,35 @@ Both runs must contain the existing four canonical `research:tw` artifacts.
 computed locally and not verified against a manifest. The prediction-result
 sections reuse the existing validated summaries. The comparison does not
 declare one run better than the other.
+
+## Development
+
+Requires Node.js 22 (see `.nvmrc`; `package.json` allows `>=20.19.0`).
+
+```sh
+npm ci
+npm run verify
+```
+
+`verify` runs, in order: `lint` (ESLint over `packages` and
+`vitest.config.ts`), `build` (all seven workspaces), `typecheck` (all
+workspaces), and `test` (Vitest over `packages/*/src/**/*.test.ts`). The
+individual scripts (`npm run lint`, `npm run build`, `npm run typecheck`,
+`npm test`) can also be run on their own.
+
+CI (`.github/workflows/ci.yml`) runs the same gate: on pushes to `main` and
+on pull requests it checks out the repository, sets up Node.js 22 with npm
+caching, runs `npm ci`, then `npm run verify`, with read-only repository
+permissions.
+
+## Documentation index
+
+- [docs/research-evidence-manifest.md](docs/research-evidence-manifest.md) —
+  design proposal (not yet implemented) for a per-run evidence manifest that
+  records producing commit, inputs, parameters, and artifact digests.
+- [docs/research-conclusion-disclosure-template.md](docs/research-conclusion-disclosure-template.md) —
+  template for writing up a research run with its guardrails, data, method,
+  limitations, and bounded conclusion.
 
 ## Authority boundaries
 
