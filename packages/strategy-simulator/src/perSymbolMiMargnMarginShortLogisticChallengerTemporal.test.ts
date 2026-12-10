@@ -54,9 +54,28 @@ function loadCanonicalInput(): MiMargnMarginShortTemporalInput {
   };
 }
 
+// One canonical replay takes over a minute locally (measured 2026-12-10),
+// so running it three times across this file pushed the determinism test
+// (two replays) past its 120s timeout. Share the first canonical result
+// between the two heavy tests; the determinism test still performs one
+// fresh independent replay and compares it against the shared run, so its
+// assertions are unchanged.
+let canonicalResult:
+  | ReturnType<typeof runPerSymbolMiMargnMarginShortLogisticChallengerTemporal>
+  | undefined;
+
+function runCanonicalOnce(): ReturnType<
+  typeof runPerSymbolMiMargnMarginShortLogisticChallengerTemporal
+> {
+  canonicalResult ??= runPerSymbolMiMargnMarginShortLogisticChallengerTemporal(
+    loadCanonicalInput(),
+  );
+  return canonicalResult;
+}
+
 describe("0056 MI_MARGN margin/short balance temporal challenger", () => {
   it("evaluates the canonical four cutoffs with identical control/challenger populations", () => {
-    const result = runPerSymbolMiMargnMarginShortLogisticChallengerTemporal(loadCanonicalInput());
+    const result = runCanonicalOnce();
 
     expect(result.symbol).toBe("0056");
     expect(result.classification).toBe("MMS_0056_MI_MARGN_MARGIN_SHORT_FEATURE_CHALLENGER_V1_READY_FOR_CTO_REVIEW");
@@ -108,9 +127,8 @@ describe("0056 MI_MARGN margin/short balance temporal challenger", () => {
   }, 120_000);
 
   it("replays deterministically with fixed cost and no final-test tuning", () => {
-    const input = loadCanonicalInput();
-    const first = runPerSymbolMiMargnMarginShortLogisticChallengerTemporal(input);
-    const second = runPerSymbolMiMargnMarginShortLogisticChallengerTemporal(input);
+    const first = runCanonicalOnce();
+    const second = runPerSymbolMiMargnMarginShortLogisticChallengerTemporal(loadCanonicalInput());
 
     expect(canonicalStringify(second)).toBe(canonicalStringify(first));
     expect(second.normalizedResultSha256).toBe(first.normalizedResultSha256);
@@ -118,5 +136,9 @@ describe("0056 MI_MARGN margin/short balance temporal challenger", () => {
     expect(second.promotionDecision).toBe("do_not_promote");
     expect(second.guardrails.supportsAutomaticPromotion).toBe(false);
     expect(second.featureNames).toHaveLength(8);
-  }, 120_000);
+    // 180s: in a full-file run this test performs one fresh replay, but run
+    // in isolation it also computes the shared first run (two replays,
+    // over 120s locally), and CI wall time inflates under parallel test
+    // files. Scoped to this test only.
+  }, 180_000);
 });
