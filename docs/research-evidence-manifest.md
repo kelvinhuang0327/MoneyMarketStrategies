@@ -1,8 +1,10 @@
 # Research Evidence Manifest — Design (Not Yet Implemented)
 
 > Status: design proposal; a schema validator exists at
-> `scripts/validateResearchEvidenceManifest.mjs` (with tests). No code
-> currently writes a manifest or verifies artifact digests. The Research Evidence Kernel remains unimplemented, as
+> `scripts/validateResearchEvidenceManifest.mjs` and an artifact digest
+> verifier at `scripts/verifyResearchEvidenceManifest.mjs` (both with
+> tests). No code currently writes a manifest, and input-digest
+> re-checking is not implemented. The Research Evidence Kernel remains unimplemented, as
 > stated in the README. This document exists so that implementation, when
 > authorized, starts from an agreed shape instead of ad-hoc fields.
 
@@ -96,7 +98,7 @@ treating its absence as normal, not as an error.
 7. **Version, don't mutate.** Any field change bumps `schemaVersion` (and
    the filename suffix). Old manifests stay readable.
 
-## Verification sketch (future)
+## Verification sketch (steps 1, 2, 4 implemented in `scripts/verifyResearchEvidenceManifest.mjs`; step 3 future)
 
 1. Read the manifest; reject unknown `schemaVersion`.
 2. For each `artifacts[]` entry, recompute SHA-256 and byte count of the

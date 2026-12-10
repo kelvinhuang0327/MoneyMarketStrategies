@@ -35,6 +35,7 @@
     "research:tw": "node scripts/runTwStrategyResearchStudy.mjs",
     "inspect:prediction-result": "node scripts/inspectPredictionRetrainingResult.mjs",
     "inspect:research-run": "node scripts/inspectTwResearchRun.mjs",
+    "verify:evidence-manifest": "node scripts/verifyResearchEvidenceManifest.mjs",
     "paper:evaluate-historical-actions-v2": "node scripts/runHistoricalActionCostDiagnostic.mjs",
     "paper:audit-historical-exposure": "node scripts/runHistoricalActionCostDiagnostic.mjs --exposure-audit",
     "research:fundamentals": "node scripts/runFundamentalsOffline.mjs",
