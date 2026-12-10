@@ -9,6 +9,7 @@ import { verifyResearchEvidenceManifest } from "./verifyResearchEvidenceManifest
 import {
   buildResearchEvidenceManifest,
   writeResearchEvidenceManifest,
+  writeResearchRunEvidenceManifest,
 } from "./writeResearchEvidenceManifest.mjs";
 
 const run = {
@@ -105,5 +106,44 @@ test("fails closed on a schema-invalid run record", () => {
         }),
       /invalid manifest.*gitCommit/,
     );
+  });
+});
+
+test("research run manifest fills the run record and replaces a stale manifest on re-run", () => {
+  withDirs((root) => {
+    writeFileSync(path.join(root, "input.json"), '{"in":1}\n');
+    writeFileSync(path.join(root, "a.json"), '{"a":1}\n');
+    const options = {
+      artifactDir: root,
+      artifactFilenames: ["a.json"],
+      command: "npm run research:tw",
+      startedAt: "2026-12-10T00:00:00.000Z",
+      inputs: [{ role: "ohlcv-export", path: "input.json" }],
+      parameters: { dataEndDate: "2026-08-11" },
+      repoRoot: root,
+      finishedAt: "2026-12-10T00:01:00.000Z",
+      gitCommit: "b".repeat(40),
+      gitDirty: true,
+      nodeVersion: "v22.0.0",
+    };
+    const first = writeResearchRunEvidenceManifest(options);
+    assert.deepEqual(first.manifest.run, {
+      command: "npm run research:tw",
+      startedAt: "2026-12-10T00:00:00.000Z",
+      finishedAt: "2026-12-10T00:01:00.000Z",
+      gitCommit: "b".repeat(40),
+      gitDirty: true,
+      nodeVersion: "v22.0.0",
+    });
+    // A re-run overwrites its artifacts; the manifest must follow instead
+    // of refusing (manual CLI behavior) or keeping stale digests.
+    writeFileSync(path.join(root, "a.json"), '{"a":2}\n');
+    const second = writeResearchRunEvidenceManifest(options);
+    assert.notEqual(second.manifest.artifacts[0].sha256, first.manifest.artifacts[0].sha256);
+    const onDisk = JSON.parse(readFileSync(second.outputPath, "utf8"));
+    assert.deepEqual(validateResearchEvidenceManifest(onDisk), []);
+    const { errors, results } = verifyResearchEvidenceManifest(onDisk, root);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(results.map((r) => r.status), ["MATCH"]);
   });
 });

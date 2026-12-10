@@ -17,6 +17,7 @@ import {
   ORIGINAL_REFIT_REPORT_PATH, ORIGINAL_FEATURE_SOURCE_PATH, readPinnedResearchBytes,
   readLegacyResearchInput, parseLegacyRefitReport,
 } from "./legacyResearchInputs.mjs";
+import { writeResearchRunEvidenceManifest } from "./writeResearchEvidenceManifest.mjs";
 
 import { buildPredictionRetrainingResultV1 } from "@mms/contracts";
 import {
@@ -98,6 +99,70 @@ const DEFAULTS = Object.freeze({
 });
 
 const SUPPORTED_SYMBOLS = Object.freeze(["0050", "0056", "2317", "2330", "2454"]);
+
+const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+// The four canonical artifacts of the default research run, matching the
+// inspector inventory in scripts/inspectTwResearchRun.mjs. The evidence
+// manifest is a fifth sibling file and never lists itself.
+export const CANONICAL_RESEARCH_ARTIFACT_FILENAMES = Object.freeze([
+  "tw_strategy_research_study_v1.json",
+  "tw_strategy_research_study_v1.md",
+  "mms_per_symbol_logistic_challenger_v1.json",
+  "mms_prediction_retraining_result_v1.json",
+]);
+
+function isRepoRelativePath(value) {
+  return typeof value === "string" && value.length > 0
+    && !path.isAbsolute(value) && !value.split(/[\\/]/).includes("..");
+}
+
+/**
+ * Options for automatically writing the evidence manifest after the
+ * canonical run writes its four artifacts. Inputs are recorded only when
+ * they are worktree files inside this repository, so their digests cover
+ * the exact bytes the run read; pinned-ref or external-repo inputs are
+ * omitted rather than mis-hashed from the worktree. No absolute local
+ * paths are recorded.
+ */
+export function buildCanonicalResearchRunManifestOptions(args, startedAt) {
+  const inputs = [];
+  if (
+    args.csvRef === "WORKTREE"
+    && path.resolve(args.csvRepo) === REPOSITORY_ROOT
+    && isRepoRelativePath(args.csvPath)
+  ) {
+    inputs.push({ role: "ohlcv-export", path: args.csvPath });
+  }
+  if (
+    args.managedLegacyInputs
+    && args.ref === "WORKTREE"
+    && path.resolve(args.legacyRepo) === REPOSITORY_ROOT
+    && isRepoRelativePath(args.refitReportPath)
+  ) {
+    inputs.push({ role: "legacy-refit-report", path: args.refitReportPath });
+  }
+  return {
+    artifactDir: args.outDir,
+    artifactFilenames: [...CANONICAL_RESEARCH_ARTIFACT_FILENAMES],
+    command: "npm run research:tw",
+    startedAt,
+    inputs,
+    parameters: {
+      dataEndDate: args.dataEndDate,
+      reviewDate: args.reviewDate,
+      qualificationAsOf: args.qualificationAsOf,
+      expectedCsvSha256: args.expectedSha256,
+      csvRef: args.csvRef,
+      legacyRef: args.ref,
+      managedLegacyInputs: args.managedLegacyInputs,
+      roundTripCostBps: ROUND_TRIP_COST_BPS,
+      initialCapital: INITIAL_CAPITAL,
+      candidateThresholds: CANDIDATE_THRESHOLDS,
+    },
+    repoRoot: REPOSITORY_ROOT,
+  };
+}
 
 function resolveDefaultOutputDir(args) {
   const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -1387,6 +1452,7 @@ function generatePerSymbolLogisticChallengerTemporalMarkdown(output) {
 }
 
 async function main() {
+  const startedAt = new Date().toISOString();
   const args = parseArgs(process.argv.slice(2));
   if (args.checkLegacyInputs) {
     const refit = readLegacyResearchInput(args, "REFIT_REPORT");
@@ -2572,6 +2638,11 @@ async function main() {
   writeFileSync(predictionRetrainingJsonFile, predictionRetrainingJsonText);
   console.log("PREDICTION_RETRAINING_RESULT_JSON_SHA256=" + predictionRetrainingJsonSha256);
   console.log("wrote " + predictionRetrainingJsonFile);
+
+  const { outputPath: manifestFile } = writeResearchRunEvidenceManifest(
+    buildCanonicalResearchRunManifestOptions(args, startedAt),
+  );
+  console.log("wrote " + manifestFile);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

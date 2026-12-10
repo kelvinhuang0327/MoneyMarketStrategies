@@ -124,6 +124,47 @@ function gitValue(repoRoot, args) {
   return execFileSync("git", args, { cwd: repoRoot, encoding: "utf8" }).trim();
 }
 
+/**
+ * Write the manifest for a research run that has just (over)written its
+ * artifacts. Fills the run record from the producing checkout (git commit,
+ * dirty state, node version, finish time) unless explicitly overridden.
+ * Overwrite is intentional here, unlike the manual CLI: a re-run replaces
+ * the artifacts, so the manifest must be replaced too rather than going
+ * stale or failing the run. Fails closed if git state cannot be read.
+ */
+export function writeResearchRunEvidenceManifest({
+  artifactDir,
+  artifactFilenames,
+  command,
+  startedAt,
+  inputs = [],
+  parameters = {},
+  repoRoot = process.cwd(),
+  finishedAt,
+  gitCommit,
+  gitDirty,
+  nodeVersion,
+} = {}) {
+  const resolvedRepoRoot = path.resolve(repoRoot);
+  return writeResearchEvidenceManifest({
+    artifactDir,
+    artifactFilenames,
+    inputs,
+    parameters,
+    repoRoot: resolvedRepoRoot,
+    overwrite: true,
+    run: {
+      command,
+      startedAt,
+      finishedAt: finishedAt ?? new Date().toISOString(),
+      gitCommit: gitCommit ?? gitValue(resolvedRepoRoot, ["rev-parse", "HEAD"]),
+      gitDirty:
+        gitDirty ?? gitValue(resolvedRepoRoot, ["status", "--porcelain"]).length > 0,
+      nodeVersion: nodeVersion ?? process.version,
+    },
+  });
+}
+
 function parseArgs(argv) {
   const options = { inputs: [], artifactFilenames: [], parameters: {} };
   const run = {};

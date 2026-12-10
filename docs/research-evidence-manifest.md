@@ -4,10 +4,11 @@
 > `scripts/validateResearchEvidenceManifest.mjs`, an artifact digest
 > verifier at `scripts/verifyResearchEvidenceManifest.mjs`, and a writer
 > at `scripts/writeResearchEvidenceManifest.mjs` (all with tests).
-> Input-digest re-checking is not implemented, and no research run writes
-> a manifest automatically yet. The Research Evidence Kernel remains unimplemented, as
-> stated in the README. This document exists so that implementation, when
-> authorized, starts from an agreed shape instead of ad-hoc fields.
+> The canonical research run (`npm run research:tw`) now writes a manifest
+> automatically after its four artifacts; the challenger, temporal, and
+> cost-sensitivity modes do not yet. Input-digest re-checking is not
+> implemented. The Research Evidence Kernel remains unimplemented, as
+> stated in the README.
 
 ## Problem
 
@@ -35,14 +36,24 @@ The inspector (`scripts/inspectTwResearchRun.mjs`) inventories exactly:
 3. `mms_per_symbol_logistic_challenger_v1.json`
 4. `mms_prediction_retraining_result_v1.json`
 
-A manifest (`research_evidence_manifest_v1.json`, written by
-`npm run write:evidence-manifest -- --artifact-dir <dir> --artifact <filename>...
---command <cmd> [--input role=repo-relative-path...] [--parameters-json <json>]`)
-would be a fifth sibling file. The writer hashes exact bytes, sorts
-inputs/artifacts, validates against the schema, digest-verifies before an
-atomic write, and refuses to overwrite an existing manifest without
-`--force`. Until a run writes one, inspectors must keep treating its
-absence as normal, not as an error.
+A manifest (`research_evidence_manifest_v1.json`) is a fifth sibling file.
+The canonical run writes it automatically via
+`writeResearchRunEvidenceManifest`: run record (command, start/finish,
+git commit and dirty state, node version), the effective parameters, and
+digests of the four artifacts. Inputs are recorded only when they are
+worktree files inside this repository, so their digests cover the exact
+bytes the run read; pinned-ref or external-repo inputs are omitted rather
+than mis-hashed from the worktree. Because a re-run overwrites the four
+artifacts, the automatic write replaces an existing manifest instead of
+leaving stale digests; if the manifest cannot be written, the run fails
+after writing artifacts rather than silently producing unevidenced output.
+The manual writer (`npm run write:evidence-manifest -- --artifact-dir <dir>
+--artifact <filename>... --command <cmd> [--input role=repo-relative-path...]
+[--parameters-json <json>]`) hashes exact bytes, sorts inputs/artifacts,
+validates against the schema, digest-verifies before an atomic write, and
+refuses to overwrite an existing manifest without `--force`. Inspectors
+must keep treating a manifest's absence as normal (older runs and
+non-canonical modes), not as an error.
 
 ## Proposed manifest fields
 

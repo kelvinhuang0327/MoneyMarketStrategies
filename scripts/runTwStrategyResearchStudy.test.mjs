@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  buildCanonicalResearchRunManifestOptions,
   buildCurrentUnresolvedSignal,
   buildPredictionRetrainingResultV1FromFreshResearch,
   buildValidationThresholdParetoResearchOutput,
@@ -692,4 +693,39 @@ test("runs market regime challenger via CLI and produces valid JSON artifact", (
   } finally {
     rmSync(tempDir, { recursive: true, force: true });
   }
+});
+
+test("canonical run manifest options record worktree inputs and no absolute paths", () => {
+  const startedAt = "2026-12-10T00:00:00.000Z";
+  const defaults = buildCanonicalResearchRunManifestOptions(parseArgs([]), startedAt);
+  assert.equal(defaults.command, "npm run research:tw");
+  assert.equal(defaults.startedAt, startedAt);
+  assert.deepEqual(defaults.artifactFilenames, [
+    "tw_strategy_research_study_v1.json",
+    "tw_strategy_research_study_v1.md",
+    "mms_per_symbol_logistic_challenger_v1.json",
+    "mms_prediction_retraining_result_v1.json",
+  ]);
+  assert.deepEqual(defaults.inputs, [
+    {
+      role: "ohlcv-export",
+      path: "data/market/p194-twstock-ohlcv-v1/p194_twstock_ohlcv_export.csv",
+    },
+    {
+      role: "legacy-refit-report",
+      path: "data/private/stock-research-inputs-v1/p193_real_ohlcv_refit_report.json",
+    },
+  ]);
+  assert.equal(defaults.parameters.dataEndDate, "2026-08-11");
+  assert.equal(defaults.parameters.expectedCsvSha256.length, 64);
+
+  // Pinned-ref or external-repo inputs are omitted rather than hashed
+  // from the worktree, and no absolute local path leaks into the manifest.
+  const external = buildCanonicalResearchRunManifestOptions(
+    parseArgs(["--legacy-repo", "/caller/legacy", "--ref", "pinned-old-ref"]),
+    startedAt,
+  );
+  assert.deepEqual(external.inputs, []);
+  assert.equal(JSON.stringify(external.parameters).includes("/caller/"), false);
+  assert.equal(external.parameters.csvRef, "pinned-old-ref");
 });
