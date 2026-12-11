@@ -5,8 +5,10 @@
 > verifier at `scripts/verifyResearchEvidenceManifest.mjs`, and a writer
 > at `scripts/writeResearchEvidenceManifest.mjs` (all with tests).
 > The canonical research run (`npm run research:tw`) now writes a manifest
-> automatically after its four artifacts; the challenger, temporal, and
-> cost-sensitivity modes do not yet. Input-digest re-checking is not
+> automatically after its four artifacts, and so does every non-canonical
+> mode (the challenger variants, challenger-temporal, temporal robustness,
+> and transaction-cost sensitivity), listing exactly that mode's own
+> artifacts. Input-digest re-checking is not
 > implemented. The Research Evidence Kernel remains unimplemented, as
 > stated in the README.
 
@@ -51,9 +53,12 @@ The manual writer (`npm run write:evidence-manifest -- --artifact-dir <dir>
 --artifact <filename>... --command <cmd> [--input role=repo-relative-path...]
 [--parameters-json <json>]`) hashes exact bytes, sorts inputs/artifacts,
 validates against the schema, digest-verifies before an atomic write, and
-refuses to overwrite an existing manifest without `--force`. Inspectors
-must keep treating a manifest's absence as normal (older runs and
-non-canonical modes), not as an error.
+refuses to overwrite an existing manifest without `--force`. Non-canonical
+modes write the same manifest filename next to their own artifacts, with
+`parameters.mode`, the effective cutoff dates (defaults recorded
+explicitly), and — for cost sensitivity — the cost grid in place of the
+scalar round-trip cost. Inspectors must keep treating a manifest's absence
+as normal (runs predating automatic writing), not as an error.
 
 ## Proposed manifest fields
 
