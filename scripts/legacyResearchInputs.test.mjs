@@ -181,15 +181,24 @@ test("executable source contains no hardcoded home path (historical fixtures exc
   // documents stay out of scope pending an owner decision on their
   // canonical-path entries; historical fixtures/outputs remain
   // excluded as before.
+  // Phase 19: that Markdown enumeration was top-level only, so a
+  // nested operator document (docs/<topic>/guide.md) would slip
+  // through unscanned; walk docs/ and scripts/ recursively. The
+  // match also closes the last bare-form asymmetry from Phase 17:
+  // bare "/Users" and "C:\Users" were rejected, but a bare "/home"
+  // value and a bare rooted "\Users" value still slipped through.
   const sources = ["eslint.config.mjs", "vitest.config.ts",
     "package.json", "package-lock.json", "tsconfig.json", "tsconfig.base.json",
     ".npmrc", ".nvmrc", ".editorconfig", ".gitignore", "README.md"];
-  for (const entry of readdirSync(path.join(root, "docs"))) {
-    if (entry.endsWith(".md")) sources.push(path.join("docs", entry));
-  }
-  for (const entry of readdirSync(path.join(root, "scripts"))) {
-    if (entry.endsWith(".md")) sources.push(path.join("scripts", entry));
-  }
+  const walkMarkdown = (directory) => {
+    for (const entry of readdirSync(path.join(root, directory), { withFileTypes: true })) {
+      const relative = path.join(directory, entry.name);
+      if (entry.isDirectory()) walkMarkdown(relative);
+      else if (entry.name.endsWith(".md")) sources.push(relative);
+    }
+  };
+  walkMarkdown("docs");
+  walkMarkdown("scripts");
   for (const entry of readdirSync(path.join(root, ".github", "workflows"))) {
     if (entry.endsWith(".yml") || entry.endsWith(".yaml")) {
       sources.push(path.join(".github", "workflows", entry));
@@ -219,7 +228,7 @@ test("executable source contains no hardcoded home path (historical fixtures exc
     path.join("scripts", "checkSavedExitCosts.py"), path.join("scripts", "extract0050CorporateActions.py")]) {
     assert.ok(sources.includes(pinned), `guard surface must keep covering ${pinned}`);
   }
-  const homePath = /(?<![\w.-])\/Users(?=\/|[\s"'`)\],;:]|$)|(?<![\w.-])\/home\/[^/\s"'`)\],;:]+|[A-Za-z]:[\\/]+Users(?=[\\/]|[\s"'`)\],;:]|$)|(?<![\w.-])\\+Users\\+[^\\\s"'`]+/i;
+  const homePath = /(?<![\w.-])\/Users(?=\/|[\s"'`)\],;:]|$)|(?<![\w.-])\/home(?=\/|[\s"'`)\],;:]|$)|[A-Za-z]:[\\/]+Users(?=[\\/]|[\s"'`)\],;:]|$)|(?<![\w.-])\\+Users(?=\\|[\s"'`)\],;:]|$)/i;
   for (const relativePath of sources) {
     const source = readFileSync(path.join(root, relativePath), "utf8");
     assert.ok(!homePath.test(source), `${relativePath} must derive paths, not hardcode a home path`);
