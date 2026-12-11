@@ -172,9 +172,24 @@ test("executable source contains no hardcoded home path (historical fixtures exc
   // "\\Users\\<name>" in JSON) and bare "/Users" / "C:\Users" values
   // slipped through too. A leading-boundary lookbehind keeps URL or
   // relative path segments (example.com/home/<name>) from matching.
+  // Phase 18: the operator documentation was still unscanned by this
+  // guard -- README was only checked for the literal "/Users/kelvin"
+  // by the authority test below, so Linux/Windows home paths in
+  // README, docs/, or scripts/*.md slipped through, yet those are the
+  // commands operators copy-paste on other machines. Enumerate the
+  // Markdown docs so future ones are covered too. The .ai context
+  // documents stay out of scope pending an owner decision on their
+  // canonical-path entries; historical fixtures/outputs remain
+  // excluded as before.
   const sources = ["eslint.config.mjs", "vitest.config.ts",
     "package.json", "package-lock.json", "tsconfig.json", "tsconfig.base.json",
-    ".npmrc", ".nvmrc", ".editorconfig", ".gitignore"];
+    ".npmrc", ".nvmrc", ".editorconfig", ".gitignore", "README.md"];
+  for (const entry of readdirSync(path.join(root, "docs"))) {
+    if (entry.endsWith(".md")) sources.push(path.join("docs", entry));
+  }
+  for (const entry of readdirSync(path.join(root, "scripts"))) {
+    if (entry.endsWith(".md")) sources.push(path.join("scripts", entry));
+  }
   for (const entry of readdirSync(path.join(root, ".github", "workflows"))) {
     if (entry.endsWith(".yml") || entry.endsWith(".yaml")) {
       sources.push(path.join(".github", "workflows", entry));
@@ -198,6 +213,7 @@ test("executable source contains no hardcoded home path (historical fixtures exc
   for (const pkg of readdirSync(path.join(root, "packages"))) walk(path.join("packages", pkg, "src"));
   assert.ok(sources.length > 50, `expected a real source surface, got ${sources.length} files`);
   for (const pinned of ["eslint.config.mjs", "vitest.config.ts", "package.json", "package-lock.json", ".gitignore", "tsconfig.base.json", ".npmrc",
+    "README.md", path.join("docs", "research-evidence-manifest.md"), path.join("scripts", "p194CsvInputs.md"),
     path.join(".github", "workflows", "ci.yml"),
     path.join("packages", "paper-trading", "package.json"), path.join("packages", "paper-trading", "tsconfig.json"),
     path.join("scripts", "checkSavedExitCosts.py"), path.join("scripts", "extract0050CorporateActions.py")]) {
