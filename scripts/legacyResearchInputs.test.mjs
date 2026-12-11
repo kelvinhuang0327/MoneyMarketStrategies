@@ -151,8 +151,13 @@ test("executable source contains no hardcoded home path (historical fixtures exc
   // package.json scripts and tsconfig paths execute/resolve on every
   // build, so a hardcoded home path there breaks other machines just as
   // surely as one in source.
+  // Phase 15: the root tool dotfile configs were still unscanned (.npmrc
+  // can pin cache/prefix under a home directory), and the Windows form
+  // only rejected backslashes -- JSON configs conventionally write
+  // C:/Users/<name>/ with forward slashes, which slipped through.
   const sources = ["eslint.config.mjs", "vitest.config.ts",
-    "package.json", "tsconfig.json", "tsconfig.base.json"];
+    "package.json", "tsconfig.json", "tsconfig.base.json",
+    ".npmrc", ".nvmrc", ".editorconfig"];
   for (const pkg of readdirSync(path.join(root, "packages"))) {
     sources.push(path.join("packages", pkg, "package.json"));
     sources.push(path.join("packages", pkg, "tsconfig.json"));
@@ -170,12 +175,12 @@ test("executable source contains no hardcoded home path (historical fixtures exc
   };
   for (const pkg of readdirSync(path.join(root, "packages"))) walk(path.join("packages", pkg, "src"));
   assert.ok(sources.length > 50, `expected a real source surface, got ${sources.length} files`);
-  for (const pinned of ["eslint.config.mjs", "vitest.config.ts", "package.json", "tsconfig.base.json",
+  for (const pinned of ["eslint.config.mjs", "vitest.config.ts", "package.json", "tsconfig.base.json", ".npmrc",
     path.join("packages", "paper-trading", "package.json"), path.join("packages", "paper-trading", "tsconfig.json"),
     path.join("scripts", "checkSavedExitCosts.py"), path.join("scripts", "extract0050CorporateActions.py")]) {
     assert.ok(sources.includes(pinned), `guard surface must keep covering ${pinned}`);
   }
-  const homePath = /\/Users\/|\/home\/[^/\s"']+\/|[A-Za-z]:\\+Users\\+/;
+  const homePath = /\/Users\/|\/home\/[^/\s"']+\/|[A-Za-z]:[\\/]+Users[\\/]+/;
   for (const relativePath of sources) {
     const source = readFileSync(path.join(root, relativePath), "utf8");
     assert.ok(!homePath.test(source), `${relativePath} must derive paths, not hardcode a home path`);
