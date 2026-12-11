@@ -161,9 +161,20 @@ test("executable source contains no hardcoded home path (historical fixtures exc
   // The match is also case-insensitive now: Windows and default macOS
   // filesystems resolve c:/users/<name>/ and /users/<name>/ to the same
   // home directory, so the lowercase forms slipped through.
+  // Phase 17: .gitignore and package-lock.json were the last unscanned
+  // root files -- a file:/Users/<name>/ dependency resolves into the
+  // lockfile even if package.json is later cleaned, so scan both and
+  // the whole root surface is covered (README via the authority test
+  // below). The match also closes form gaps: Linux required a slash
+  // after the user name, so a bare "/home/<name>" value slipped
+  // through while the macOS/Windows equivalents were caught; the
+  // Windows rooted form \Users\<name> (no drive letter, e.g. escaped
+  // "\\Users\\<name>" in JSON) and bare "/Users" / "C:\Users" values
+  // slipped through too. A leading-boundary lookbehind keeps URL or
+  // relative path segments (example.com/home/<name>) from matching.
   const sources = ["eslint.config.mjs", "vitest.config.ts",
-    "package.json", "tsconfig.json", "tsconfig.base.json",
-    ".npmrc", ".nvmrc", ".editorconfig"];
+    "package.json", "package-lock.json", "tsconfig.json", "tsconfig.base.json",
+    ".npmrc", ".nvmrc", ".editorconfig", ".gitignore"];
   for (const entry of readdirSync(path.join(root, ".github", "workflows"))) {
     if (entry.endsWith(".yml") || entry.endsWith(".yaml")) {
       sources.push(path.join(".github", "workflows", entry));
@@ -186,13 +197,13 @@ test("executable source contains no hardcoded home path (historical fixtures exc
   };
   for (const pkg of readdirSync(path.join(root, "packages"))) walk(path.join("packages", pkg, "src"));
   assert.ok(sources.length > 50, `expected a real source surface, got ${sources.length} files`);
-  for (const pinned of ["eslint.config.mjs", "vitest.config.ts", "package.json", "tsconfig.base.json", ".npmrc",
+  for (const pinned of ["eslint.config.mjs", "vitest.config.ts", "package.json", "package-lock.json", ".gitignore", "tsconfig.base.json", ".npmrc",
     path.join(".github", "workflows", "ci.yml"),
     path.join("packages", "paper-trading", "package.json"), path.join("packages", "paper-trading", "tsconfig.json"),
     path.join("scripts", "checkSavedExitCosts.py"), path.join("scripts", "extract0050CorporateActions.py")]) {
     assert.ok(sources.includes(pinned), `guard surface must keep covering ${pinned}`);
   }
-  const homePath = /\/Users\/|\/home\/[^/\s"']+\/|[A-Za-z]:[\\/]+Users[\\/]+/i;
+  const homePath = /(?<![\w.-])\/Users(?=\/|[\s"'`)\],;:]|$)|(?<![\w.-])\/home\/[^/\s"'`)\],;:]+|[A-Za-z]:[\\/]+Users(?=[\\/]|[\s"'`)\],;:]|$)|(?<![\w.-])\\+Users\\+[^\\\s"'`]+/i;
   for (const relativePath of sources) {
     const source = readFileSync(path.join(root, relativePath), "utf8");
     assert.ok(!homePath.test(source), `${relativePath} must derive paths, not hardcode a home path`);
