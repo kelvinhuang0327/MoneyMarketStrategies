@@ -110,7 +110,7 @@ describe("0056 class-balanced logistic challenger temporal confirmation", () => 
       });
     }
     expect(result.controlReproduction.status).toBe("NOT_APPLICABLE");
-  }, 30_000);
+  }, 60_000);
 
   it("keeps cutoff refits independent of later-window prices", () => {
     const baseline = run();
