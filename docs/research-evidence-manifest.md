@@ -8,8 +8,10 @@
 > automatically after its four artifacts, and so does every non-canonical
 > mode (the challenger variants, challenger-temporal, temporal robustness,
 > and transaction-cost sensitivity), listing exactly that mode's own
-> artifacts. Input-digest re-checking is not
-> implemented. The Research Evidence Kernel remains unimplemented, as
+> artifacts. Input-digest re-checking is implemented as an opt-in verifier
+> mode (`--check-inputs [--repo-root <dir>]`, default repo root is the
+> current directory); without it, only artifact digests are checked, as
+> before. The Research Evidence Kernel remains unimplemented, as
 > stated in the README.
 
 ## Problem
@@ -120,13 +122,19 @@ as normal (runs predating automatic writing), not as an error.
 7. **Version, don't mutate.** Any field change bumps `schemaVersion` (and
    the filename suffix). Old manifests stay readable.
 
-## Verification sketch (steps 1, 2, 4 implemented in `scripts/verifyResearchEvidenceManifest.mjs`; step 3 future)
+## Verification sketch (steps 1–4 implemented in `scripts/verifyResearchEvidenceManifest.mjs`)
 
 1. Read the manifest; reject unknown `schemaVersion`.
 2. For each `artifacts[]` entry, recompute SHA-256 and byte count of the
    sibling file; report `MATCH` / `MISMATCH` / `MISSING` per file.
 3. Optionally re-check `inputs[]` digests against the current checkout and
-   report drift separately from artifact integrity.
+   report drift separately from artifact integrity. Opt in with
+   `--check-inputs` (repo root defaults to the current directory, override
+   with `--repo-root <dir>`); each input reports
+   `INPUT MATCH/MISMATCH/MISSING: <role> <path>` and any non-`MATCH` input
+   makes the verifier exit non-zero. Input drift means the checkout's
+   inputs no longer match what the run consumed — it does not by itself
+   invalidate the artifacts.
 4. Print `gitCommit` and `gitDirty` so a reader can reproduce the run from
    the pinned revision.
 
