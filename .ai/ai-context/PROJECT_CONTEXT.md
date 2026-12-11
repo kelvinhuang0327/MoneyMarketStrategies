@@ -11,7 +11,9 @@ artifact-path coupling.
 Legacy source authority is the pinned Git object
 `refs/remotes/origin/main` at
 `2fc90673cd79b711108e3c7d92cbaa2b6dd461dc` in
-`/Users/kelvin/Kelvin-WorkSpace/Stock-Prediction-System`, limited to:
+the `Stock-Prediction-System` repository (sibling-workspace checkout;
+default location derived relative to this repository, see
+`scripts/legacyResearchInputs.mjs`), limited to:
 
 - `src/lib/research/RealOhlcvRefit.ts`
 - `src/lib/research/RealOhlcvValidationProtocol.ts`
