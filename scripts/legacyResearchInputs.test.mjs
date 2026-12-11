@@ -137,6 +137,31 @@ test("actual CLI verifies isolated synthetic legacy inputs from another cwd with
   } finally { f.dispose(); }
 });
 
+test("executable source contains no hardcoded home path (historical fixtures excluded)", () => {
+  // Phase 12: Phases 8/10/11 removed hardcoded home paths from tests,
+  // runtime code, and authority docs. Pin the whole executable surface so
+  // they cannot regress. Historical provenance records (fixtures,
+  // experiments, outputs) intentionally keep their original absolute
+  // paths and are out of scope.
+  const sources = [];
+  for (const entry of readdirSync(path.join(root, "scripts"))) {
+    if (entry.endsWith(".mjs") && !entry.endsWith(".test.mjs")) sources.push(path.join("scripts", entry));
+  }
+  const walk = (directory) => {
+    for (const entry of readdirSync(path.join(root, directory), { withFileTypes: true })) {
+      const relative = path.join(directory, entry.name);
+      if (entry.isDirectory()) walk(relative);
+      else if (entry.name.endsWith(".ts")) sources.push(relative);
+    }
+  };
+  for (const pkg of readdirSync(path.join(root, "packages"))) walk(path.join("packages", pkg, "src"));
+  assert.ok(sources.length > 50, `expected a real source surface, got ${sources.length} files`);
+  for (const relativePath of sources) {
+    const source = readFileSync(path.join(root, relativePath), "utf8");
+    assert.ok(!source.includes("/Users/"), `${relativePath} must derive paths, not hardcode a home path`);
+  }
+});
+
 test("authority documentation names the legacy repository without a hardcoded home path", () => {
   // Phase 11: README and project context state the same pinned legacy
   // authority; the repository is identified by name plus the derived
