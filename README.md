@@ -100,9 +100,11 @@ npm run verify
 
 `verify` runs, in order: `lint` (ESLint over `packages` and
 `vitest.config.ts`), `build` (all seven workspaces), `typecheck` (all
-workspaces), and `test` (Vitest over `packages/*/src/**/*.test.ts`). The
+workspaces), `test` (Vitest over `packages/*/src/**/*.test.ts`), and
+`test:scripts` (Node's test runner over `scripts/*.test.mjs`; it runs after
+`build` because some script tests import the built workspace packages). The
 individual scripts (`npm run lint`, `npm run build`, `npm run typecheck`,
-`npm test`) can also be run on their own.
+`npm test`, `npm run test:scripts`) can also be run on their own.
 
 CI (`.github/workflows/ci.yml`) runs the same gate: on pushes to `main` and
 on pull requests it checks out the repository, sets up Node.js 22 with npm
