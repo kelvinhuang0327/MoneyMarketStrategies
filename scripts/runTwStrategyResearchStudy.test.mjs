@@ -9,6 +9,8 @@ import { fileURLToPath } from "node:url";
 
 import {
   buildCanonicalResearchRunManifestOptions,
+  buildNonCanonicalResearchRunManifestOptions,
+  NON_CANONICAL_RESEARCH_RUN_MODES,
   buildCurrentUnresolvedSignal,
   buildPredictionRetrainingResultV1FromFreshResearch,
   buildValidationThresholdParetoResearchOutput,
@@ -728,4 +730,103 @@ test("canonical run manifest options record worktree inputs and no absolute path
   assert.deepEqual(external.inputs, []);
   assert.equal(JSON.stringify(external.parameters).includes("/caller/"), false);
   assert.equal(external.parameters.csvRef, "pinned-old-ref");
+});
+
+test("non-canonical run manifest options list only that mode's artifacts", () => {
+  const startedAt = "2026-12-11T00:00:00.000Z";
+  const expected = {
+    "market-regime-challenger": [
+      "mms_0056_market_regime_context_challenger_temporal_v1.json",
+    ],
+    "direct-return-linear-challenger": [
+      "mms_0056_direct_return_linear_regression_challenger_temporal_v1.json",
+    ],
+    "return-hurdle-logistic-challenger": [
+      "mms_0056_cost_aware_return_hurdle_logistic_challenger_temporal_v1.json",
+    ],
+    "gaussian-naive-bayes-challenger": [
+      "mms_0056_gaussian_naive_bayes_challenger_temporal_v1.json",
+    ],
+    "balanced-logistic-challenger": [
+      "mms_0056_class_balanced_logistic_challenger_temporal_v1.json",
+    ],
+    "challenger-temporal": [
+      "mms_0056_per_symbol_logistic_challenger_temporal_confirmation_v1.json",
+      "mms_0056_per_symbol_logistic_challenger_temporal_confirmation_v1.md",
+    ],
+    "transaction-cost-sensitivity": [
+      "tw_strategy_transaction_cost_sensitivity_study_v1.json",
+      "tw_strategy_transaction_cost_sensitivity_study_v1.md",
+    ],
+    "temporal-robustness": [
+      "tw_strategy_temporal_robustness_study_v1.json",
+      "tw_strategy_temporal_robustness_study_v1.md",
+    ],
+  };
+  assert.deepEqual(
+    Object.keys(NON_CANONICAL_RESEARCH_RUN_MODES).sort(),
+    Object.keys(expected).sort(),
+  );
+  for (const [mode, artifactFilenames] of Object.entries(expected)) {
+    const options = buildNonCanonicalResearchRunManifestOptions(
+      parseArgs([]),
+      startedAt,
+      mode,
+    );
+    assert.deepEqual(options.artifactFilenames, artifactFilenames, mode);
+    assert.equal(options.parameters.mode, mode);
+    assert.equal(options.startedAt, startedAt);
+    // Effective cutoffs are explicit even when --cutoffs was not given.
+    assert.deepEqual(options.parameters.cutoffs, [
+      "2025-09-30",
+      "2025-12-31",
+      "2026-03-31",
+      "2026-07-01",
+    ], mode);
+    assert.equal(
+      options.artifactFilenames.includes("research_evidence_manifest_v1.json"),
+      false,
+      mode,
+    );
+    // Only inputs the mode consumed: every mode reads the CSV, only
+    // challenger-temporal also reads the legacy feature source, and none
+    // of them reads the canonical run's refit report.
+    assert.deepEqual(
+      options.inputs.map((input) => input.role),
+      mode === "challenger-temporal"
+        ? ["ohlcv-export", "legacy-feature-source"]
+        : ["ohlcv-export"],
+      mode,
+    );
+  }
+
+  const temporal = buildNonCanonicalResearchRunManifestOptions(
+    parseArgs(["--cutoffs", "2026-07-01"]),
+    startedAt,
+    "temporal-robustness",
+  );
+  assert.equal(temporal.command, "npm run research:tw -- --cutoffs");
+  assert.deepEqual(temporal.parameters.cutoffs, ["2026-07-01"]);
+
+  // The cost grid replaces the scalar cost; the manifest must not claim a
+  // single round-trip cost for a sensitivity run.
+  const sensitivity = buildNonCanonicalResearchRunManifestOptions(
+    parseArgs(["--round-trip-cost-bps", "0,10,20"]),
+    startedAt,
+    "transaction-cost-sensitivity",
+  );
+  assert.equal(
+    sensitivity.command,
+    "npm run research:tw -- --round-trip-cost-bps",
+  );
+  assert.deepEqual(sensitivity.parameters.roundTripCostBps, [0, 10, 20]);
+
+  assert.throws(
+    () => buildNonCanonicalResearchRunManifestOptions(
+      parseArgs([]),
+      startedAt,
+      "not-a-mode",
+    ),
+    /unknown non-canonical research run mode/,
+  );
 });

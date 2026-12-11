@@ -118,14 +118,76 @@ function isRepoRelativePath(value) {
 }
 
 /**
- * Options for automatically writing the evidence manifest after the
- * canonical run writes its four artifacts. Inputs are recorded only when
- * they are worktree files inside this repository, so their digests cover
- * the exact bytes the run read; pinned-ref or external-repo inputs are
- * omitted rather than mis-hashed from the worktree. No absolute local
- * paths are recorded.
+ * Non-canonical research modes and the artifacts each one writes. Every
+ * mode now records the same evidence manifest as the canonical run, listing
+ * exactly its own artifacts (never the canonical four, never itself).
  */
-export function buildCanonicalResearchRunManifestOptions(args, startedAt) {
+export const NON_CANONICAL_RESEARCH_RUN_MODES = Object.freeze({
+  "market-regime-challenger": Object.freeze({
+    flag: "--market-regime-challenger",
+    artifactFilenames: Object.freeze([
+      "mms_0056_market_regime_context_challenger_temporal_v1.json",
+    ]),
+  }),
+  "direct-return-linear-challenger": Object.freeze({
+    flag: "--direct-return-linear-challenger",
+    artifactFilenames: Object.freeze([
+      "mms_0056_direct_return_linear_regression_challenger_temporal_v1.json",
+    ]),
+  }),
+  "return-hurdle-logistic-challenger": Object.freeze({
+    flag: "--return-hurdle-logistic-challenger",
+    artifactFilenames: Object.freeze([
+      "mms_0056_cost_aware_return_hurdle_logistic_challenger_temporal_v1.json",
+    ]),
+  }),
+  "gaussian-naive-bayes-challenger": Object.freeze({
+    flag: "--gaussian-naive-bayes-challenger",
+    artifactFilenames: Object.freeze([
+      "mms_0056_gaussian_naive_bayes_challenger_temporal_v1.json",
+    ]),
+  }),
+  "balanced-logistic-challenger": Object.freeze({
+    flag: "--balanced-logistic-challenger",
+    artifactFilenames: Object.freeze([
+      "mms_0056_class_balanced_logistic_challenger_temporal_v1.json",
+    ]),
+  }),
+  "challenger-temporal": Object.freeze({
+    flag: "--challenger-temporal",
+    artifactFilenames: Object.freeze([
+      "mms_0056_per_symbol_logistic_challenger_temporal_confirmation_v1.json",
+      "mms_0056_per_symbol_logistic_challenger_temporal_confirmation_v1.md",
+    ]),
+  }),
+  "transaction-cost-sensitivity": Object.freeze({
+    flag: "--round-trip-cost-bps",
+    artifactFilenames: Object.freeze([
+      "tw_strategy_transaction_cost_sensitivity_study_v1.json",
+      "tw_strategy_transaction_cost_sensitivity_study_v1.md",
+    ]),
+  }),
+  "temporal-robustness": Object.freeze({
+    flag: "--cutoffs",
+    artifactFilenames: Object.freeze([
+      "tw_strategy_temporal_robustness_study_v1.json",
+      "tw_strategy_temporal_robustness_study_v1.md",
+    ]),
+  }),
+});
+
+/**
+ * Options for automatically writing the evidence manifest after a research
+ * run writes its artifacts. Inputs are recorded only when they are worktree
+ * files inside this repository, so their digests cover the exact bytes the
+ * run read; pinned-ref or external-repo inputs are omitted rather than
+ * mis-hashed from the worktree. No absolute local paths are recorded.
+ */
+function buildResearchRunManifestOptions(
+  args,
+  startedAt,
+  { command, artifactFilenames, parameters, legacyInput },
+) {
   const inputs = [];
   if (
     args.csvRef === "WORKTREE"
@@ -134,18 +196,24 @@ export function buildCanonicalResearchRunManifestOptions(args, startedAt) {
   ) {
     inputs.push({ role: "ohlcv-export", path: args.csvPath });
   }
+  // Only record a legacy input the mode actually consumed: the canonical
+  // run reads the refit report, challenger-temporal reads the feature
+  // source, and the other modes read neither. Recording an unconsumed
+  // private snapshot would both misstate provenance and fail the run in a
+  // checkout where that untracked file is absent.
   if (
-    args.managedLegacyInputs
+    legacyInput !== null
+    && args.managedLegacyInputs
     && args.ref === "WORKTREE"
     && path.resolve(args.legacyRepo) === REPOSITORY_ROOT
-    && isRepoRelativePath(args.refitReportPath)
+    && isRepoRelativePath(legacyInput.path)
   ) {
-    inputs.push({ role: "legacy-refit-report", path: args.refitReportPath });
+    inputs.push(legacyInput);
   }
   return {
     artifactDir: args.outDir,
-    artifactFilenames: [...CANONICAL_RESEARCH_ARTIFACT_FILENAMES],
-    command: "npm run research:tw",
+    artifactFilenames: [...artifactFilenames],
+    command,
     startedAt,
     inputs,
     parameters: {
@@ -159,9 +227,55 @@ export function buildCanonicalResearchRunManifestOptions(args, startedAt) {
       roundTripCostBps: ROUND_TRIP_COST_BPS,
       initialCapital: INITIAL_CAPITAL,
       candidateThresholds: CANDIDATE_THRESHOLDS,
+      ...parameters,
     },
     repoRoot: REPOSITORY_ROOT,
   };
+}
+
+export function buildCanonicalResearchRunManifestOptions(args, startedAt) {
+  return buildResearchRunManifestOptions(args, startedAt, {
+    command: "npm run research:tw",
+    artifactFilenames: CANONICAL_RESEARCH_ARTIFACT_FILENAMES,
+    parameters: {},
+    legacyInput: { role: "legacy-refit-report", path: args.refitReportPath },
+  });
+}
+
+/**
+ * Manifest options for a non-canonical mode. Effective cutoffs are recorded
+ * explicitly (the supported defaults when --cutoffs was not given), and the
+ * cost-sensitivity grid replaces the scalar roundTripCostBps so the manifest
+ * never claims a single cost the run did not use. Unknown modes throw
+ * instead of silently writing a manifest for the wrong artifacts.
+ */
+export function buildNonCanonicalResearchRunManifestOptions(args, startedAt, mode) {
+  const spec = NON_CANONICAL_RESEARCH_RUN_MODES[mode];
+  if (spec === undefined) {
+    throw new Error(`unknown non-canonical research run mode: ${mode}`);
+  }
+  const parameters = {
+    mode,
+    cutoffs: [...(args.cutoffs ?? SUPPORTED_TW_STRATEGY_TEMPORAL_CUTOFF_DATES)],
+  };
+  if (mode === "transaction-cost-sensitivity") {
+    parameters.roundTripCostBps = [...(args.roundTripCostBps ?? [])];
+  }
+  return buildResearchRunManifestOptions(args, startedAt, {
+    command: `npm run research:tw -- ${spec.flag}`,
+    artifactFilenames: spec.artifactFilenames,
+    parameters,
+    legacyInput: mode === "challenger-temporal"
+      ? { role: "legacy-feature-source", path: args.featureSourcePath }
+      : null,
+  });
+}
+
+function writeNonCanonicalResearchRunManifest(args, startedAt, mode) {
+  const { outputPath } = writeResearchRunEvidenceManifest(
+    buildNonCanonicalResearchRunManifestOptions(args, startedAt, mode),
+  );
+  console.log("wrote " + outputPath);
 }
 
 function resolveDefaultOutputDir(args) {
@@ -1572,6 +1686,7 @@ async function main() {
     console.log("DIRECTIONAL_EVIDENCE=" + temporalResult.doesMarketRegimeContextImproveDirectionalEvidence);
     console.log("ECONOMIC_EVIDENCE=" + temporalResult.doesMarketRegimeContextImproveEconomicEvidence);
     console.log("CEO_NEXT_ROUTE=" + temporalResult.ceoNextRoute);
+    writeNonCanonicalResearchRunManifest(args, startedAt, "market-regime-challenger");
     return;
   }
 
@@ -1666,6 +1781,7 @@ async function main() {
     console.log("PREDICTIVE_SIGNAL=" + temporalResult.doesDirectReturnModelShowPredictiveSignal);
     console.log("ECONOMIC_EVIDENCE=" + temporalResult.doesDirectReturnModelImproveEconomicEvidence);
     console.log("CEO_NEXT_ROUTE=" + temporalResult.ceoNextRoute);
+    writeNonCanonicalResearchRunManifest(args, startedAt, "direct-return-linear-challenger");
     return;
   }
 
@@ -1757,6 +1873,7 @@ async function main() {
     console.log("CONTROL_REPRODUCTION=" + temporalResult.controlReproduction.status);
     console.log("PROMOTION_DECISION=" + temporalResult.promotionDecision);
     console.log("RETURN_HURDLE_CHALLENGER_CONCLUSION=" + temporalResult.returnHurdleChallengerConclusion);
+    writeNonCanonicalResearchRunManifest(args, startedAt, "return-hurdle-logistic-challenger");
     return;
   }
 
@@ -1848,6 +1965,7 @@ async function main() {
     console.log("CONTROL_REPRODUCTION=" + temporalResult.controlReproduction.status);
     console.log("PROMOTION_DECISION=" + temporalResult.promotionDecision);
     console.log("GNB_CHALLENGER_CONCLUSION=" + temporalResult.gnbChallengerConclusion);
+    writeNonCanonicalResearchRunManifest(args, startedAt, "gaussian-naive-bayes-challenger");
     return;
   }
 
@@ -1940,6 +2058,7 @@ async function main() {
     console.log("CONTROL_REPRODUCTION=" + temporalResult.controlReproduction.status);
     console.log("PROMOTION_DECISION=" + temporalResult.promotionDecision);
     console.log("CLASS_BALANCED_CHALLENGER_CONCLUSION=" + temporalResult.classBalancedChallengerConclusion);
+    writeNonCanonicalResearchRunManifest(args, startedAt, "balanced-logistic-challenger");
     return;
   }
 
@@ -2043,6 +2162,7 @@ async function main() {
     writeFileSync(mdFile, mdText);
     console.log("MARKDOWN_OUTPUT_SHA256=" + mdSha256);
     console.log("wrote " + mdFile);
+    writeNonCanonicalResearchRunManifest(args, startedAt, "challenger-temporal");
     return;
   }
 
@@ -2188,6 +2308,7 @@ async function main() {
     writeFileSync(mdFile, mdText);
     console.log("MARKDOWN_OUTPUT_SHA256=" + mdSha256);
     console.log("wrote " + mdFile);
+    writeNonCanonicalResearchRunManifest(args, startedAt, "transaction-cost-sensitivity");
     return;
   }
 
@@ -2354,6 +2475,7 @@ async function main() {
     writeFileSync(mdFile, mdText);
     console.log("MARKDOWN_OUTPUT_SHA256=" + mdSha256);
     console.log("wrote " + mdFile);
+    writeNonCanonicalResearchRunManifest(args, startedAt, "temporal-robustness");
     return;
   }
 
