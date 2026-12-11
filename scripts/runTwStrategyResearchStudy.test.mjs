@@ -76,7 +76,7 @@ test("uses portable project-local implicit output defaults and preserves explici
     path.join(path.dirname(fileURLToPath(import.meta.url)), "runTwStrategyResearchStudy.mjs"),
     "utf8",
   );
-  assert.equal(runnerSource.includes("/Users/kelvin/VibeCoding-WorkSpace/_scratch/"), false);
+  assert.equal(runnerSource.includes("_scratch/"), false);
 
   const customOutDir = "./caller-selected-output";
   for (const { args } of implicitInvocations.slice(1)) {
@@ -672,7 +672,7 @@ test("runs market regime challenger via CLI and produces valid JSON artifact", (
         tempDir,
       ],
       {
-        cwd: "/Users/kelvin/VibeCoding-WorkSpace/MoneyMarketStrategies",
+        cwd: path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."),
         encoding: "utf8",
         timeout: 120_000,
       },

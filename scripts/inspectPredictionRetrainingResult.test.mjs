@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import {
   buildPredictionRetrainingResultV1,
@@ -22,6 +23,8 @@ import {
   inspectPredictionRetrainingResultFile,
   parseArgs,
 } from "./inspectPredictionRetrainingResult.mjs";
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 function syntheticMarketRows(count = 120) {
   const rows = [];
@@ -162,7 +165,7 @@ function runInspectorCli(args, options = {}) {
       process.execPath,
       ["scripts/inspectPredictionRetrainingResult.mjs", ...args],
       {
-        cwd: "/Users/kelvin/VibeCoding-WorkSpace/MoneyMarketStrategies",
+        cwd: repoRoot,
         encoding: "utf8",
         timeout: 30_000,
         ...options,
