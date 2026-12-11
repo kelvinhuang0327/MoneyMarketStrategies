@@ -143,9 +143,14 @@ test("executable source contains no hardcoded home path (historical fixtures exc
   // they cannot regress. Historical provenance records (fixtures,
   // experiments, outputs) intentionally keep their original absolute
   // paths and are out of scope.
-  const sources = [];
+  // Phase 13: close the remaining gaps in that surface -- the Python
+  // scripts and the root executable configs were not scanned, and only
+  // the macOS form was rejected. Linux (/home/<user>/) and Windows
+  // (<drive>:\Users\) home paths are equally machine-specific.
+  const sources = ["eslint.config.mjs", "vitest.config.ts"];
   for (const entry of readdirSync(path.join(root, "scripts"))) {
     if (entry.endsWith(".mjs") && !entry.endsWith(".test.mjs")) sources.push(path.join("scripts", entry));
+    else if (entry.endsWith(".py") && !entry.startsWith("test")) sources.push(path.join("scripts", entry));
   }
   const walk = (directory) => {
     for (const entry of readdirSync(path.join(root, directory), { withFileTypes: true })) {
@@ -156,9 +161,14 @@ test("executable source contains no hardcoded home path (historical fixtures exc
   };
   for (const pkg of readdirSync(path.join(root, "packages"))) walk(path.join("packages", pkg, "src"));
   assert.ok(sources.length > 50, `expected a real source surface, got ${sources.length} files`);
+  for (const pinned of ["eslint.config.mjs", "vitest.config.ts",
+    path.join("scripts", "checkSavedExitCosts.py"), path.join("scripts", "extract0050CorporateActions.py")]) {
+    assert.ok(sources.includes(pinned), `guard surface must keep covering ${pinned}`);
+  }
+  const homePath = /\/Users\/|\/home\/[^/\s"']+\/|[A-Za-z]:\\+Users\\+/;
   for (const relativePath of sources) {
     const source = readFileSync(path.join(root, relativePath), "utf8");
-    assert.ok(!source.includes("/Users/"), `${relativePath} must derive paths, not hardcode a home path`);
+    assert.ok(!homePath.test(source), `${relativePath} must derive paths, not hardcode a home path`);
   }
 });
 
