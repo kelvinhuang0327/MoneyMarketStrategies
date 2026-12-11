@@ -53,6 +53,12 @@ test("defaults use private managed inputs while explicit legacy/Git overrides re
   }
   const refOnly = parseArgs(["--ref", "old-ref"]);
   assert.equal(refOnly.legacyRepo, ORIGINAL_LEGACY_REPOSITORY);
+  // Derived relative to this repo (sibling workspace), not a hardcoded home path.
+  assert.equal(
+    ORIGINAL_LEGACY_REPOSITORY,
+    path.resolve(root, "../../Kelvin-WorkSpace/Stock-Prediction-System"),
+  );
+  assert.ok(!ORIGINAL_LEGACY_REPOSITORY.includes("/Users/kelvin"));
   assert.equal(refOnly.csvRef, "old-ref");
   const selected = parseArgs(["--legacy-repo", "/caller/source", "--refit-report-path", "report.json", "--feature-source-path", "feature.py",
     "--csv-repo", root, "--csv-ref", "WORKTREE"]);

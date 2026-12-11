@@ -2,11 +2,18 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 export const MANAGED_LEGACY_INPUT_DIRECTORY = "data/private/stock-research-inputs-v1";
 export const MANAGED_REFIT_REPORT_PATH = `${MANAGED_LEGACY_INPUT_DIRECTORY}/p193_real_ohlcv_refit_report.json`;
 export const MANAGED_FEATURE_SOURCE_PATH = `${MANAGED_LEGACY_INPUT_DIRECTORY}/stock_features.py`;
-export const ORIGINAL_LEGACY_REPOSITORY = "/Users/kelvin/Kelvin-WorkSpace/Stock-Prediction-System";
+// Legacy repo sits in a workspace sibling to this repo's parent workspace
+// (<home>/Kelvin-WorkSpace/... next to <home>/VibeCoding-WorkSpace/<repo>);
+// derive it from this file instead of hardcoding a machine-specific home path.
+// Explicit --legacy-repo overrides retain their original behavior.
+export const ORIGINAL_LEGACY_REPOSITORY = fileURLToPath(
+  new URL("../../../Kelvin-WorkSpace/Stock-Prediction-System", import.meta.url),
+);
 export const ORIGINAL_REFIT_REPORT_PATH = "outputs/retraining/p193_real_ohlcv_refit_report.json";
 export const ORIGINAL_FEATURE_SOURCE_PATH = "gbgf/domain/stock_features.py";
 
