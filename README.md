@@ -125,7 +125,9 @@ permissions.
 Future legacy ports must read pinned Git objects, never the legacy current
 working tree. The exact legacy source authority is:
 
-- Repository: `/Users/kelvin/Kelvin-WorkSpace/Stock-Prediction-System`
+- Repository: `Stock-Prediction-System` (sibling-workspace checkout;
+  the default location is derived relative to this repository in
+  `scripts/legacyResearchInputs.mjs`, never a hardcoded home path)
 - Ref: `refs/remotes/origin/main`
 - Commit: `2fc90673cd79b711108e3c7d92cbaa2b6dd461dc`
 - Source: `src/lib/research/RealOhlcvRefit.ts`

@@ -136,3 +136,18 @@ test("actual CLI verifies isolated synthetic legacy inputs from another cwd with
     assert.deepEqual(readFileSync(path.join(f.repository, MANAGED_REFIT_REPORT_PATH)), syntheticReport);
   } finally { f.dispose(); }
 });
+
+test("authority documentation names the legacy repository without a hardcoded home path", () => {
+  // Phase 11: README and project context state the same pinned legacy
+  // authority; the repository is identified by name plus the derived
+  // sibling-workspace location, not a machine-specific absolute path.
+  for (const relativePath of ["README.md", ".ai/ai-context/PROJECT_CONTEXT.md"]) {
+    const document = readFileSync(path.join(root, relativePath), "utf8");
+    assert.ok(!document.includes("/Users/kelvin"), `${relativePath} must not hardcode a home path`);
+    assert.ok(document.includes("Stock-Prediction-System"), `${relativePath} must still name the legacy repository`);
+    assert.ok(
+      document.includes("2fc90673cd79b711108e3c7d92cbaa2b6dd461dc"),
+      `${relativePath} must keep the pinned legacy commit`,
+    );
+  }
+});
