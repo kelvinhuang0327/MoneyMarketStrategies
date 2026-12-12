@@ -137,102 +137,19 @@ test("actual CLI verifies isolated synthetic legacy inputs from another cwd with
   } finally { f.dispose(); }
 });
 
-test("executable source contains no hardcoded home path (historical fixtures excluded)", () => {
-  // Phase 12: Phases 8/10/11 removed hardcoded home paths from tests,
-  // runtime code, and authority docs. Pin the whole executable surface so
-  // they cannot regress. Historical provenance records (fixtures,
-  // experiments, outputs) intentionally keep their original absolute
-  // paths and are out of scope.
-  // Phase 13: close the remaining gaps in that surface -- the Python
-  // scripts and the root executable configs were not scanned, and only
-  // the macOS form was rejected. Linux (/home/<user>/) and Windows
-  // (<drive>:\Users\) home paths are equally machine-specific.
-  // Phase 14: the JSON configs were still unscanned. Root and per-package
-  // package.json scripts and tsconfig paths execute/resolve on every
-  // build, so a hardcoded home path there breaks other machines just as
-  // surely as one in source.
-  // Phase 15: the root tool dotfile configs were still unscanned (.npmrc
-  // can pin cache/prefix under a home directory), and the Windows form
-  // only rejected backslashes -- JSON configs conventionally write
-  // C:/Users/<name>/ with forward slashes, which slipped through.
-  // Phase 16: the CI workflow configs were still unscanned -- a home
-  // path in a run step or working-directory breaks every other machine
-  // and the runner. Enumerate them so future workflows are covered too.
-  // The match is also case-insensitive now: Windows and default macOS
-  // filesystems resolve c:/users/<name>/ and /users/<name>/ to the same
-  // home directory, so the lowercase forms slipped through.
-  // Phase 17: .gitignore and package-lock.json were the last unscanned
-  // root files -- a file:/Users/<name>/ dependency resolves into the
-  // lockfile even if package.json is later cleaned, so scan both and
-  // the whole root surface is covered (README via the authority test
-  // below). The match also closes form gaps: Linux required a slash
-  // after the user name, so a bare "/home/<name>" value slipped
-  // through while the macOS/Windows equivalents were caught; the
-  // Windows rooted form \Users\<name> (no drive letter, e.g. escaped
-  // "\\Users\\<name>" in JSON) and bare "/Users" / "C:\Users" values
-  // slipped through too. A leading-boundary lookbehind keeps URL or
-  // relative path segments (example.com/home/<name>) from matching.
-  // Phase 18: the operator documentation was still unscanned by this
-  // guard -- README was only checked for the literal "/Users/kelvin"
-  // by the authority test below, so Linux/Windows home paths in
-  // README, docs/, or scripts/*.md slipped through, yet those are the
-  // commands operators copy-paste on other machines. Enumerate the
-  // Markdown docs so future ones are covered too. The .ai context
-  // documents stay out of scope pending an owner decision on their
-  // canonical-path entries; historical fixtures/outputs remain
-  // excluded as before.
-  // Phase 19: that Markdown enumeration was top-level only, so a
-  // nested operator document (docs/<topic>/guide.md) would slip
-  // through unscanned; walk docs/ and scripts/ recursively. The
-  // match also closes the last bare-form asymmetry from Phase 17:
-  // bare "/Users" and "C:\Users" were rejected, but a bare "/home"
-  // value and a bare rooted "\Users" value still slipped through.
-  const sources = ["eslint.config.mjs", "vitest.config.ts",
-    "package.json", "package-lock.json", "tsconfig.json", "tsconfig.base.json",
-    ".npmrc", ".nvmrc", ".editorconfig", ".gitignore", "README.md"];
-  const walkMarkdown = (directory) => {
-    for (const entry of readdirSync(path.join(root, directory), { withFileTypes: true })) {
-      const relative = path.join(directory, entry.name);
-      if (entry.isDirectory()) walkMarkdown(relative);
-      else if (entry.name.endsWith(".md")) sources.push(relative);
-    }
-  };
-  walkMarkdown("docs");
-  walkMarkdown("scripts");
-  for (const entry of readdirSync(path.join(root, ".github", "workflows"))) {
-    if (entry.endsWith(".yml") || entry.endsWith(".yaml")) {
-      sources.push(path.join(".github", "workflows", entry));
-    }
-  }
-  for (const pkg of readdirSync(path.join(root, "packages"))) {
-    sources.push(path.join("packages", pkg, "package.json"));
-    sources.push(path.join("packages", pkg, "tsconfig.json"));
-  }
-  for (const entry of readdirSync(path.join(root, "scripts"))) {
-    if (entry.endsWith(".mjs") && !entry.endsWith(".test.mjs")) sources.push(path.join("scripts", entry));
-    else if (entry.endsWith(".py") && !entry.startsWith("test")) sources.push(path.join("scripts", entry));
-  }
-  const walk = (directory) => {
-    for (const entry of readdirSync(path.join(root, directory), { withFileTypes: true })) {
-      const relative = path.join(directory, entry.name);
-      if (entry.isDirectory()) walk(relative);
-      else if (entry.name.endsWith(".ts")) sources.push(relative);
-    }
-  };
-  for (const pkg of readdirSync(path.join(root, "packages"))) walk(path.join("packages", pkg, "src"));
-  assert.ok(sources.length > 50, `expected a real source surface, got ${sources.length} files`);
-  for (const pinned of ["eslint.config.mjs", "vitest.config.ts", "package.json", "package-lock.json", ".gitignore", "tsconfig.base.json", ".npmrc",
-    "README.md", path.join("docs", "research-evidence-manifest.md"), path.join("scripts", "p194CsvInputs.md"),
-    path.join(".github", "workflows", "ci.yml"),
-    path.join("packages", "paper-trading", "package.json"), path.join("packages", "paper-trading", "tsconfig.json"),
-    path.join("scripts", "checkSavedExitCosts.py"), path.join("scripts", "extract0050CorporateActions.py")]) {
-    assert.ok(sources.includes(pinned), `guard surface must keep covering ${pinned}`);
-  }
+test("tracked files contain no hardcoded home path (historical records excluded)", () => {
+  // Scan every tracked file instead of an enumerated surface, so a new
+  // file or folder is covered without editing this test. Only historical
+  // provenance records keep their original absolute paths, plus the
+  // .ai context pending an owner decision and the script tests whose
+  // fixtures hold home-path literals on purpose.
+  const historical = [/^\.ai\//, /^data\//, /^outputs\//, /^packages\/[^/]+\/(experiments|fixtures)\//, /^scripts\/[^/]+\.test\.mjs$/];
+  const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean);
+  const sources = tracked.filter((file) => !historical.some((pattern) => pattern.test(file)));
+  assert.ok(sources.length > 200, `expected the whole tracked surface, got ${sources.length} files`);
   const homePath = /(?<![\w.-])\/Users(?=\/|[\s"'`)\],;:]|$)|(?<![\w.-])\/home(?=\/|[\s"'`)\],;:]|$)|[A-Za-z]:[\\/]+Users(?=[\\/]|[\s"'`)\],;:]|$)|(?<![\w.-])\\+Users(?=\\|[\s"'`)\],;:]|$)/i;
-  for (const relativePath of sources) {
-    const source = readFileSync(path.join(root, relativePath), "utf8");
-    assert.ok(!homePath.test(source), `${relativePath} must derive paths, not hardcode a home path`);
-  }
+  const offenders = sources.filter((file) => homePath.test(readFileSync(path.join(root, file), "utf8")));
+  assert.deepEqual(offenders, [], "derive paths instead of hardcoding a home path");
 });
 
 test("authority documentation names the legacy repository without a hardcoded home path", () => {
