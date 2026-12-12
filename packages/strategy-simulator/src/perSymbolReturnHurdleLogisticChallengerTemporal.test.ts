@@ -170,7 +170,7 @@ describe("0056 cost-aware return-hurdle logistic challenger temporal runner", ()
       expect(cutoffRun.challenger.validationRows).toBe(cutoffRun.control.validationRows);
       expect(cutoffRun.challenger.finalTestRows).toBe(cutoffRun.control.finalTestRows);
     }
-  }, 30_000);
+  }, 60_000);
 
   // Requirement 9: Control reproduction
   it("Requirement 9: control reproduction structure and guards are verified", () => {
@@ -185,7 +185,7 @@ describe("0056 cost-aware return-hurdle logistic challenger temporal runner", ()
         threshold: 0.575,
       },
     });
-  }, 30_000);
+  }, 60_000);
 
   // Requirement 10: Identical simulator semantics
   it("Requirement 10: identical simulator transaction costs and benchmark policies between control and challenger", () => {

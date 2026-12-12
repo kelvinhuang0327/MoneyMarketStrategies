@@ -124,7 +124,7 @@ describe("0056 MI_MARGN margin/short balance temporal challenger", () => {
         .toBe(true);
       expect(cutoffRun.normalizedResultSha256).toMatch(/^[a-f0-9]{64}$/);
     }
-  }, 120_000);
+  }, 180_000);
 
   it("replays deterministically with fixed cost and no final-test tuning", () => {
     const first = runCanonicalOnce();

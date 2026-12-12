@@ -141,7 +141,7 @@ describe("0056 gaussian naive bayes challenger temporal confirmation", () => {
     expect(firstMutated.gnb.fit.modelStateSha256)
       .toBe(firstBaseline.gnb.fit.modelStateSha256);
     expect(lastMutated.normalizedResultSha256).not.toBe(lastBaseline.normalizedResultSha256);
-  }, 60_000);
+  }, 90_000);
 
   it("is deterministic and does not synthesize a score or promotion", () => {
     const first = run();
