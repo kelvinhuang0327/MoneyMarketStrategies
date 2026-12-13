@@ -11,7 +11,8 @@
       "path": "outputs/retraining/p194_twstock_ohlcv_export.csv",
       "bytes": 642797,
       "sha256": "ba4ee5760e1f12e2c0eb67eaee66adf773374d8f4e37f629416098316bc091d7",
-      "git_status_at_capture": "M outputs/retraining/p194_twstock_ohlcv_export.csv"
+      "git_status_at_capture": "M outputs/retraining/p194_twstock_ohlcv_export.csv",
+      "stored_at": "data/market/p194-twstock-ohlcv-v1/p194_twstock_ohlcv_export.csv"
     },
     {
       "path": "outputs/retraining/p193_real_ohlcv_refit_report.json",
