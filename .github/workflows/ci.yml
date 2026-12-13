@@ -30,3 +30,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run verify
+      - name: Tests must not change the working tree
+        run: |
+          git status --porcelain
+          test -z "$(git status --porcelain)"
