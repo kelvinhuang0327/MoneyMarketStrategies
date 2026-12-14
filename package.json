@@ -44,7 +44,7 @@
     "paper:experiment-cost-covered-exit-v1": "node scripts/runCostCoveredExitExperiment.mjs"
   },
   "devDependencies": {
-    "@types/node": "26.6.12",
+    "@types/node": "22.20.8",
     "eslint": "10.16.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.75.0",
