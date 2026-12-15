@@ -147,7 +147,15 @@ test("tracked files contain no hardcoded home path (historical records excluded)
   const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean);
   const sources = tracked.filter((file) => !historical.some((pattern) => pattern.test(file)));
   assert.ok(sources.length > 200, `expected the whole tracked surface, got ${sources.length} files`);
-  const homePath = /(?<![\w.-])\/Users(?=\/|[\s"'`)\],;:]|$)|(?<![\w.-])\/home(?=\/|[\s"'`)\],;:]|$)|[A-Za-z]:[\\/]+Users(?=[\\/]|[\s"'`)\],;:]|$)|(?<![\w.-])\\+Users(?=\\|[\s"'`)\],;:]|$)/i;
+  // Phase 20: the separator after the home segment had to match the
+  // form's own slash, so mixed-separator values slipped through --
+  // "/Users\<name>" and the JSON-escaped "\/Users\/<name>" were not
+  // rejected, nor was the rooted "\Users/<name>". Bare values in
+  // structured text also slipped through when the next character
+  // was a brace, angle bracket, or pipe ("{path:/home}",
+  // "<code>/Users</code>", "path=/Users|next"). Every form now
+  // accepts either separator and the same delimiter set.
+  const homePath = /(?<![\w.-])\/Users(?=[\\/]|[\s"'`)\],;:}>|<]|$)|(?<![\w.-])\/home(?=[\\/]|[\s"'`)\],;:}>|<]|$)|[A-Za-z]:[\\/]+Users(?=[\\/]|[\s"'`)\],;:}>|<]|$)|(?<![\w.-])\\+Users(?=[\\/]|[\s"'`)\],;:}>|<]|$)/i;
   const offenders = sources.filter((file) => homePath.test(readFileSync(path.join(root, file), "utf8")));
   assert.deepEqual(offenders, [], "derive paths instead of hardcoding a home path");
 });
