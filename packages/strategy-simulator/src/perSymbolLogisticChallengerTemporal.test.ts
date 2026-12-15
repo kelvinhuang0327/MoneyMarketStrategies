@@ -51,9 +51,18 @@ function run() {
   });
 }
 
+// The default-fixture replay is pure and deterministic, so every test that only reads it shares
+// one result instead of recomputing it. Determinism tests still compare against a fresh replay.
+let defaultResult: ReturnType<typeof run> | undefined;
+
+function runDefaultOnce(): ReturnType<typeof run> {
+  defaultResult ??= run();
+  return defaultResult;
+}
+
 describe("0056 per-symbol logistic challenger temporal confirmation", () => {
   it("replays every cutoff with as-of isolation and the frozen challenger contract", () => {
-    const result = run();
+    const result = runDefaultOnce();
 
     expect(result.symbol).toBe("0056");
     expect(result.cutoffRuns).toHaveLength(4);
@@ -85,7 +94,7 @@ describe("0056 per-symbol logistic challenger temporal confirmation", () => {
   }, 30_000);
 
   it("is deterministic and does not synthesize a robustness score", () => {
-    const first = run();
+    const first = runDefaultOnce();
     const second = run();
 
     expect(canonicalStringify(second)).toBe(canonicalStringify(first));

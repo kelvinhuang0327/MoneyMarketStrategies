@@ -69,6 +69,15 @@ function runSynthetic(rows: readonly RawTwStrategyResearchRow[] = fixtureSynthet
   });
 }
 
+// The default-fixture replay is pure and deterministic, so every test that only reads it shares
+// one result instead of recomputing it. Determinism tests still compare against a fresh replay.
+let defaultResult: ReturnType<typeof runSynthetic> | undefined;
+
+function runSyntheticDefaultOnce(): ReturnType<typeof runSynthetic> {
+  defaultResult ??= runSynthetic();
+  return defaultResult;
+}
+
 function loadCanonicalHistoricalRows(): RawTwStrategyResearchRow[] {
   const csvPath = resolve("data/market/p194-twstock-ohlcv-v1/p194_twstock_ohlcv_export.csv");
   const csvText = readFileSync(csvPath, "utf8");
@@ -146,7 +155,7 @@ describe("perSymbolMarketRegimeLogisticChallengerTemporal", () => {
   });
 
   it("evaluates control and challenger on identical eligible populations across all partitions", () => {
-    const result = runSynthetic();
+    const result = runSyntheticDefaultOnce();
 
     expect(result.symbol).toBe("0056");
     expect(result.cutoffRuns).toHaveLength(4);
@@ -187,7 +196,7 @@ describe("perSymbolMarketRegimeLogisticChallengerTemporal", () => {
   }, 30_000);
 
   it("keeps cutoff refits independent of later-window data", () => {
-    const baseline = runSynthetic();
+    const baseline = runSyntheticDefaultOnce();
     const mutated = runSynthetic(fixtureSyntheticRows(520, 25));
 
     const firstBaseline = baseline.cutoffRuns[0]!;
@@ -203,7 +212,7 @@ describe("perSymbolMarketRegimeLogisticChallengerTemporal", () => {
   }, 30_000);
 
   it("is strictly deterministic across repeated runs", () => {
-    const first = runSynthetic();
+    const first = runSyntheticDefaultOnce();
     const second = runSynthetic();
 
     expect(canonicalStringify(second)).toBe(canonicalStringify(first));

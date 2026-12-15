@@ -34,6 +34,18 @@ describe("twStrategyTemporalRobustness", () => {
       expect(isCanonicalIsoDate("invalid-date")).toBe(false);
     });
 
+    it.each([
+      ["2025-09-30", true],
+      ["2024-02-29", true],
+      ["2025-02-29", false],
+      ["2025-09-31", false],
+      ["2025-9-30", false],
+      ["2025-09-30T00:00:00Z", false],
+      ["", false],
+    ] as const)("returns the same memoized verdict on repeated calls for %j", (value, expected) => {
+      for (let call = 0; call < 3; call += 1) expect(isCanonicalIsoDate(value)).toBe(expected);
+    });
+
     it("accepts strictly ascending valid cutoffs", () => {
       const input = ["2025-09-30", "2025-12-31", "2026-03-31", "2026-07-01"];
       const validated = validateCutoffDates(input);
