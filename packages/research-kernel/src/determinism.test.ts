@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { describe, expect, it } from "vitest";
 
 import {
@@ -44,6 +46,25 @@ describe("deterministic evidence identities", () => {
   it("matches a known SHA-256 vector for canonical JSON text", () => {
     expect(hashValue("abc"))
       .toBe("6cc43f858fbb763301637b5af970e2a46b46f461f27e5a0f41e009c59b827b25");
+  });
+
+  // Padding boundaries (55/56/63/64 bytes of payload around the 64-byte block), multi-block
+  // input and 1-4 byte UTF-8 code points, checked against Node's own SHA-256.
+  it.each([
+    ["empty", ""],
+    ["53 ascii", "a".repeat(53)],
+    ["54 ascii", "a".repeat(54)],
+    ["61 ascii", "b".repeat(61)],
+    ["62 ascii", "b".repeat(62)],
+    ["63 ascii", "c".repeat(63)],
+    ["multi-block", "0123456789abcdef".repeat(1000)],
+    ["two-byte utf8", "é".repeat(40)],
+    ["three-byte utf8", "台積電".repeat(30)],
+    ["four-byte utf8", "📈".repeat(25)],
+    ["nested record", { b: [1, -0, 2.5e-7, "x"], a: { z: null, y: true } }],
+  ])("hashValue matches node:crypto SHA-256 for %s", (_label, value) => {
+    const expected = createHash("sha256").update(canonicalStringify(value), "utf8").digest("hex");
+    expect(hashValue(value)).toBe(expected);
   });
 
   it("reproduces every required SHA-256 identity across independent invocations", () => {

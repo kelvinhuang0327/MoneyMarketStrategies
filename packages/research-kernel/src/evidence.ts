@@ -32,10 +32,6 @@ const SHA256_ROUND_CONSTANTS = Object.freeze([
   0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ]);
 
-function rotateRight(value: number, amount: number): number {
-  return (value >>> amount) | (value << (32 - amount));
-}
-
 function utf8Bytes(value: string): number[] {
   const bytes: number[] = [];
   for (let index = 0; index < value.length; index += 1) {
@@ -61,90 +57,82 @@ function utf8Bytes(value: string): number[] {
   return bytes;
 }
 
+// Signed 32-bit copy of the round constants: the compression loop below stays in int32 (Smi)
+// arithmetic, which V8 keeps unboxed, instead of uint32 values above 2^31 that become doubles.
+const SHA256_ROUND_CONSTANTS_I32 = Int32Array.from(SHA256_ROUND_CONSTANTS);
+const SHA256_INITIAL_STATE_I32 = Int32Array.from([
+  0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+  0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+]);
+
 function sha256(value: string): string {
   const bytes = utf8Bytes(value);
-  const bitLength = bytes.length * 8;
-  bytes.push(0x80);
-  while (bytes.length % 64 !== 56) bytes.push(0);
+  const byteLength = bytes.length;
+  // Message, a 0x80 byte, zero padding, then the 64-bit big-endian bit length: whole 64-byte blocks.
+  const message = new Uint8Array(Math.ceil((byteLength + 9) / 64) * 64);
+  message.set(bytes);
+  message[byteLength] = 0x80;
+  const bitLength = byteLength * 8;
   const highLength = Math.floor(bitLength / 0x1_0000_0000);
   const lowLength = bitLength >>> 0;
-  for (let shift = 24; shift >= 0; shift -= 8) bytes.push((highLength >>> shift) & 0xff);
-  for (let shift = 24; shift >= 0; shift -= 8) bytes.push((lowLength >>> shift) & 0xff);
+  for (let shift = 24, index = message.length - 8; shift >= 0; shift -= 8, index += 1) {
+    message[index] = (highLength >>> shift) & 0xff;
+    message[index + 4] = (lowLength >>> shift) & 0xff;
+  }
 
-  const hash = [
-    0x6a09e667,
-    0xbb67ae85,
-    0x3c6ef372,
-    0xa54ff53a,
-    0x510e527f,
-    0x9b05688c,
-    0x1f83d9ab,
-    0x5be0cd19,
-  ];
-  const words = new Array<number>(64).fill(0);
-  for (let offset = 0; offset < bytes.length; offset += 64) {
+  const hash = Int32Array.from(SHA256_INITIAL_STATE_I32);
+  const words = new Int32Array(64);
+  const k = SHA256_ROUND_CONSTANTS_I32;
+  for (let offset = 0; offset < message.length; offset += 64) {
     for (let index = 0; index < 16; index += 1) {
       const byteOffset = offset + index * 4;
-      words[index] = (
-        ((bytes[byteOffset] ?? 0) << 24)
-        | ((bytes[byteOffset + 1] ?? 0) << 16)
-        | ((bytes[byteOffset + 2] ?? 0) << 8)
-        | (bytes[byteOffset + 3] ?? 0)
-      ) >>> 0;
+      words[index] = ((message[byteOffset] as number) << 24)
+        | ((message[byteOffset + 1] as number) << 16)
+        | ((message[byteOffset + 2] as number) << 8)
+        | (message[byteOffset + 3] as number);
     }
     for (let index = 16; index < 64; index += 1) {
-      const word15 = words[index - 15];
-      const word2 = words[index - 2];
-      const word16 = words[index - 16];
-      const word7 = words[index - 7];
-      if (
-        word15 === undefined
-        || word2 === undefined
-        || word16 === undefined
-        || word7 === undefined
-      ) {
-        fail("SHA-256 message schedule is incomplete");
-      }
-      const sigma0 = rotateRight(word15, 7) ^ rotateRight(word15, 18) ^ (word15 >>> 3);
-      const sigma1 = rotateRight(word2, 17) ^ rotateRight(word2, 19) ^ (word2 >>> 10);
-      words[index] = (word16 + sigma0 + word7 + sigma1) >>> 0;
+      const word15 = words[index - 15] as number;
+      const word2 = words[index - 2] as number;
+      const sigma0 = ((word15 >>> 7) | (word15 << 25)) ^ ((word15 >>> 18) | (word15 << 14)) ^ (word15 >>> 3);
+      const sigma1 = ((word2 >>> 17) | (word2 << 15)) ^ ((word2 >>> 19) | (word2 << 13)) ^ (word2 >>> 10);
+      words[index] = ((words[index - 16] as number) + sigma0 + (words[index - 7] as number) + sigma1) | 0;
     }
 
-    let [a, b, c, d, e, f, g, h] = hash;
-    if (
-      a === undefined || b === undefined || c === undefined || d === undefined
-      || e === undefined || f === undefined || g === undefined || h === undefined
-    ) {
-      fail("SHA-256 state is incomplete");
-    }
+    let a = hash[0] as number;
+    let b = hash[1] as number;
+    let c = hash[2] as number;
+    let d = hash[3] as number;
+    let e = hash[4] as number;
+    let f = hash[5] as number;
+    let g = hash[6] as number;
+    let h = hash[7] as number;
     for (let index = 0; index < 64; index += 1) {
-      const roundConstant = SHA256_ROUND_CONSTANTS[index];
-      const word = words[index];
-      if (roundConstant === undefined || word === undefined) fail("SHA-256 round is incomplete");
-      const sum1 = rotateRight(e, 6) ^ rotateRight(e, 11) ^ rotateRight(e, 25);
+      const sum1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
       const choice = (e & f) ^ (~e & g);
-      const temporary1: number = (h + sum1 + choice + roundConstant + word) >>> 0;
-      const sum0: number = rotateRight(a, 2) ^ rotateRight(a, 13) ^ rotateRight(a, 22);
+      const temporary1 = (h + sum1 + choice + (k[index] as number) + (words[index] as number)) | 0;
+      const sum0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
       const majority = (a & b) ^ (a & c) ^ (b & c);
-      const temporary2: number = (sum0 + majority) >>> 0;
+      const temporary2 = (sum0 + majority) | 0;
       h = g;
       g = f;
       f = e;
-      e = (d + temporary1) >>> 0;
+      e = (d + temporary1) | 0;
       d = c;
       c = b;
       b = a;
-      a = (temporary1 + temporary2) >>> 0;
+      a = (temporary1 + temporary2) | 0;
     }
-    const state = [a, b, c, d, e, f, g, h];
-    for (let index = 0; index < hash.length; index += 1) {
-      const current = hash[index];
-      const addition = state[index];
-      if (current === undefined || addition === undefined) fail("SHA-256 state update is incomplete");
-      hash[index] = (current + addition) >>> 0;
-    }
+    hash[0] = ((hash[0] as number) + a) | 0;
+    hash[1] = ((hash[1] as number) + b) | 0;
+    hash[2] = ((hash[2] as number) + c) | 0;
+    hash[3] = ((hash[3] as number) + d) | 0;
+    hash[4] = ((hash[4] as number) + e) | 0;
+    hash[5] = ((hash[5] as number) + f) | 0;
+    hash[6] = ((hash[6] as number) + g) | 0;
+    hash[7] = ((hash[7] as number) + h) | 0;
   }
-  return hash.map((part) => part.toString(16).padStart(8, "0")).join("");
+  return Array.from(hash, (part) => (part >>> 0).toString(16).padStart(8, "0")).join("");
 }
 
 function canonicalize(value: unknown): unknown {

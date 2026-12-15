@@ -104,6 +104,15 @@ function runSynthetic(
   });
 }
 
+// The default-fixture replay is pure and deterministic, so every test that only reads it shares
+// one result instead of recomputing it. Determinism tests still compare against a fresh replay.
+let defaultResult: ReturnType<typeof runSynthetic> | undefined;
+
+function runSyntheticDefaultOnce(): ReturnType<typeof runSynthetic> {
+  defaultResult ??= runSynthetic();
+  return defaultResult;
+}
+
 function loadCanonicalHistoricalData(): {
   readonly rawRows: readonly RawTwStrategyResearchRow[];
   readonly t86Records: readonly TwseT86FlowRecord[];
@@ -158,7 +167,7 @@ describe("perSymbolT86InstitutionalFlowLogisticChallengerTemporal", () => {
   });
 
   it("evaluates control and challenger on identical eligible populations across all partitions", () => {
-    const result = runSynthetic();
+    const result = runSyntheticDefaultOnce();
 
     expect(result.symbol).toBe("0056");
     expect(result.cutoffRuns).toHaveLength(4);
@@ -198,7 +207,7 @@ describe("perSymbolT86InstitutionalFlowLogisticChallengerTemporal", () => {
   }, 30_000);
 
   it("is strictly deterministic across repeated runs", () => {
-    const first = runSynthetic();
+    const first = runSyntheticDefaultOnce();
     const second = runSynthetic();
 
     expect(canonicalStringify(second)).toBe(canonicalStringify(first));

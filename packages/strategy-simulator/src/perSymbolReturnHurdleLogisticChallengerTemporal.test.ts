@@ -67,10 +67,19 @@ function run(
   });
 }
 
+// The default-fixture replay is pure and deterministic, so every test that only reads it shares
+// one result instead of recomputing it. Determinism tests still compare against a fresh replay.
+let defaultResult: ReturnType<typeof run> | undefined;
+
+function runDefaultOnce(): ReturnType<typeof run> {
+  defaultResult ??= run();
+  return defaultResult;
+}
+
 describe("0056 cost-aware return-hurdle logistic challenger temporal runner", () => {
   // Requirement 1 & 2: Control target vs Challenger target frozen rules
   it("Requirement 1 & 2: control target = forwardReturn > 0 and challenger target = forwardReturn > 0.001", () => {
-    const result = run();
+    const result = runDefaultOnce();
     expect(result.targetControlRule).toBe(TARGET_CONTROL_RULE);
     expect(result.targetControlRule).toBe("forwardReturn > 0");
     expect(result.targetChallengerRule).toBe(TARGET_CHALLENGER_RULE);
@@ -153,7 +162,7 @@ describe("0056 cost-aware return-hurdle logistic challenger temporal runner", ()
 
   // Requirement 7: Validation threshold selection remains validation-only
   it("Requirement 7: validation threshold selection is validation-only and from fixed candidate grid", () => {
-    const result = run();
+    const result = runDefaultOnce();
     for (const cutoffRun of result.cutoffRuns) {
       expect(cutoffRun.challenger.thresholdSelection.selectionPartition).toBe("VALIDATION");
       expect(cutoffRun.challenger.thresholdSelection.fixedThresholdGrid).toEqual([...VALIDATION_THRESHOLD_GRID]);
@@ -163,7 +172,7 @@ describe("0056 cost-aware return-hurdle logistic challenger temporal runner", ()
 
   // Requirement 8: FINAL_TEST labels do not affect fitted scaler/model/threshold
   it("Requirement 8: FINAL_TEST rows and labels are evaluation-only with zero feedback into scaler/model/threshold", () => {
-    const result = run();
+    const result = runDefaultOnce();
     for (const cutoffRun of result.cutoffRuns) {
       expect(cutoffRun.challenger.fit.scalerFitRowCount).toBe(cutoffRun.challenger.trainingRows);
       expect(cutoffRun.challenger.trainingRows).toBe(cutoffRun.control.trainingRows);
@@ -174,7 +183,7 @@ describe("0056 cost-aware return-hurdle logistic challenger temporal runner", ()
 
   // Requirement 9: Control reproduction
   it("Requirement 9: control reproduction structure and guards are verified", () => {
-    const result = run();
+    const result = runDefaultOnce();
     expect(result.controlReproduction).toMatchObject({
       status: "NOT_APPLICABLE", // Fixture dates differ from canonical 2025/2026 dates
       expected: {
@@ -189,7 +198,7 @@ describe("0056 cost-aware return-hurdle logistic challenger temporal runner", ()
 
   // Requirement 10: Identical simulator semantics
   it("Requirement 10: identical simulator transaction costs and benchmark policies between control and challenger", () => {
-    const result = run();
+    const result = runDefaultOnce();
     for (const cutoffRun of result.cutoffRuns) {
       expect(cutoffRun.controlEconomic.transactionCostBps).toBe(10);
       expect(cutoffRun.challengerEconomic.transactionCostBps).toBe(10);
@@ -204,7 +213,7 @@ describe("0056 cost-aware return-hurdle logistic challenger temporal runner", ()
 
   // Requirement 11: Deterministic four-cutoff challenger output
   it("Requirement 11: four-cutoff execution is strictly deterministic and preserves guardrails", () => {
-    const first = run();
+    const first = runDefaultOnce();
     const second = run();
 
     expect(canonicalStringify(second)).toBe(canonicalStringify(first));

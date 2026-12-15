@@ -51,9 +51,18 @@ function run(rows: readonly RawTwStrategyResearchRow[] = fixtureRows()) {
   });
 }
 
+// The default-fixture replay is pure and deterministic, so every test that only reads it shares
+// one result instead of recomputing it. Determinism tests still compare against a fresh replay.
+let defaultResult: ReturnType<typeof run> | undefined;
+
+function runDefaultOnce(): ReturnType<typeof run> {
+  defaultResult ??= run();
+  return defaultResult;
+}
+
 describe("0056 class-balanced logistic challenger temporal confirmation", () => {
   it("replays every cutoff independently with training-only class weights and no added feature", () => {
-    const result = run();
+    const result = runDefaultOnce();
 
     expect(result.symbol).toBe("0056");
     expect(result.cutoffRuns).toHaveLength(4);
@@ -113,7 +122,7 @@ describe("0056 class-balanced logistic challenger temporal confirmation", () => 
   }, 60_000);
 
   it("keeps cutoff refits independent of later-window prices", () => {
-    const baseline = run();
+    const baseline = runDefaultOnce();
     const mutated = run(fixtureRows(520, 25));
     const firstBaseline = baseline.cutoffRuns[0];
     const firstMutated = mutated.cutoffRuns[0];
@@ -140,7 +149,7 @@ describe("0056 class-balanced logistic challenger temporal confirmation", () => 
   }, 60_000);
 
   it("is deterministic and does not synthesize a score or promotion", () => {
-    const first = run();
+    const first = runDefaultOnce();
     const second = run();
 
     expect(canonicalStringify(second)).toBe(canonicalStringify(first));

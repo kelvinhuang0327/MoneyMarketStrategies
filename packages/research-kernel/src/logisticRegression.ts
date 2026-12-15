@@ -48,11 +48,22 @@ export function sigmoid(value: number): number {
 
 function dot(left: readonly number[], right: readonly number[]): number {
   if (left.length !== right.length) fail("dot-product vectors differ in length");
-  return left.reduce((sum, value, index) => {
+  // Same left-to-right summation order as a reduce from 0, so results are bit-identical.
+  let sum = 0;
+  for (let index = 0; index < left.length; index += 1) {
     const rightValue = right[index];
     if (rightValue === undefined) fail("dot-product vector is incomplete");
-    return sum + value * rightValue;
-  }, 0);
+    sum += (left[index] as number) * rightValue;
+  }
+  return sum;
+}
+
+/** Bias-prefixed standardized inputs, one per row; computed once per fit instead of per iteration. */
+function standardizedInputs(
+  partition: RowPartition<"TRAINING">,
+  scaler: StandardScalerFit,
+): readonly (readonly number[])[] {
+  return partition.rows.map((row) => [1, ...standardize(row.features, scaler)]);
 }
 
 export interface FitLogisticRegressionOptions {
@@ -125,14 +136,16 @@ function observationClassWeight(
 
 function regularizedLoss(
   partition: RowPartition<"TRAINING">,
+  inputs: readonly (readonly number[])[],
   weights: readonly number[],
-  scaler: StandardScalerFit,
   config: LogisticRegressionConfig,
   classWeights: TrainingClassWeights | undefined,
 ): number {
   const epsilon = 1e-12;
-  const dataLoss = partition.rows.reduce((sum, row) => {
-    const probability = sigmoid(dot(weights, [1, ...standardize(row.features, scaler)]));
+  const dataLoss = partition.rows.reduce((sum, row, rowIndex) => {
+    const rowInputs = inputs[rowIndex];
+    if (rowInputs === undefined) fail("model input vector is missing");
+    const probability = sigmoid(dot(weights, rowInputs));
     const observationLoss = -(
       row.target * Math.log(probability + epsilon)
       + (1 - row.target) * Math.log(1 - probability + epsilon)
@@ -174,17 +187,20 @@ export function fitLogisticRegression(
     fail("training feature vectors differ in length");
   }
   const weights = Array.from({ length: featureCount + 1 }, () => 0);
+  const rowInputs = standardizedInputs(partition, scaler);
   const initialRegularizedLoss = regularizedLoss(
     partition,
+    rowInputs,
     weights,
-    scaler,
     config,
     classWeights,
   );
   for (let iteration = 0; iteration < config.iterations; iteration += 1) {
     const gradient = Array.from({ length: weights.length }, () => 0);
-    for (const row of partition.rows) {
-      const inputs = [1, ...standardize(row.features, scaler)];
+    for (let rowIndex = 0; rowIndex < partition.rows.length; rowIndex += 1) {
+      const row = partition.rows[rowIndex];
+      const inputs = rowInputs[rowIndex];
+      if (row === undefined || inputs === undefined) fail("model input vector is missing");
       const error = sigmoid(dot(weights, inputs)) - row.target;
       const observationWeight = observationClassWeight(row.target, classWeights);
       for (let index = 0; index < gradient.length; index += 1) {
@@ -205,8 +221,8 @@ export function fitLogisticRegression(
   const typedWeights = Object.freeze([...weights]);
   const finalRegularizedLoss = regularizedLoss(
     partition,
+    rowInputs,
     typedWeights,
-    scaler,
     config,
     classWeights,
   );

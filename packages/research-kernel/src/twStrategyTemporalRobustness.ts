@@ -36,10 +36,26 @@ export const SUPPORTED_TW_STRATEGY_TEMPORAL_CUTOFF_DATES = Object.freeze([
   "2026-07-01",
 ] as const);
 
-export function isCanonicalIsoDate(value: string): boolean {
+function computeIsCanonicalIsoDate(value: string): boolean {
   if (!CANONICAL_DATE.test(value)) return false;
   const parsed = new Date(`${value}T00:00:00.000Z`);
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+// Pure function of its input, called once per (feature row x context record) pair by the
+// point-in-time context builders (tens of millions of calls per canonical replay), so memoize.
+// Bounded: the cache is dropped whenever it reaches the limit.
+const CANONICAL_ISO_DATE_CACHE_LIMIT = 65_536;
+const canonicalIsoDateCache = new Map<string, boolean>();
+
+export function isCanonicalIsoDate(value: string): boolean {
+  if (typeof value !== "string") return computeIsCanonicalIsoDate(value);
+  const cached = canonicalIsoDateCache.get(value);
+  if (cached !== undefined) return cached;
+  const result = computeIsCanonicalIsoDate(value);
+  if (canonicalIsoDateCache.size >= CANONICAL_ISO_DATE_CACHE_LIMIT) canonicalIsoDateCache.clear();
+  canonicalIsoDateCache.set(value, result);
+  return result;
 }
 
 export function validateCutoffDates(cutoffDates: readonly string[]): readonly string[] {
