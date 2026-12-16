@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
@@ -7,6 +6,60 @@ import { fileURLToPath } from "node:url";
  * Implements the rules in docs/research-evidence-manifest.md.
  * Returns a list of error strings; an empty list means valid.
  */
+
+// Rule 4 (no absolute paths) covers every spelling of an absolute or
+// home-relative path, not only the POSIX form path.isAbsolute recognizes
+// on the host running the validator: Windows drive and rooted forms,
+// UNC shares, backslash separators/traversal, "~" and home environment
+// variables must not slip into a manifest produced on one OS and checked
+// on another. Canonical repo-relative paths use forward slashes only.
+const NON_REPO_RELATIVE = new RegExp(
+  [
+    "^[\\\\/]", // rooted: /x, \\x, \\\\server\\share
+    "^[A-Za-z]:",
+    "^~(?:[\\\\/]|$)",
+    "^\\$\\{?[A-Za-z_][A-Za-z0-9_]*\\}?(?:[\\\\/]|$)",
+    "^%[A-Za-z_][A-Za-z0-9_]*%(?:[\\\\/]|$)",
+    "\\\\", // any backslash separator or traversal (a\\..\\b)
+  ].join("|"),
+);
+
+export function isRepoRelativeManifestPath(value) {
+  return typeof value === "string" && value.length > 0
+    && !NON_REPO_RELATIVE.test(value)
+    && !value.split("/").includes("..")
+    && !value.split("/").includes("");
+}
+
+// The same rule applies to free-text fields: a home path embedded in the
+// recorded command or a parameter value leaks the producing machine just
+// as surely as one in inputs[].path. Segment names are spelled with
+// character classes so this source file does not itself contain the
+// literal home-path text the tracked-file guard rejects.
+const EMBEDDED_HOME_PATH = new RegExp(
+  [
+    "(?<![\\w.-])\\/(?:[Uu]sers|[Hh]ome|[Rr]oot)(?=[\\\\/]|[\\s\"'`)\\],;:}>|<]|$)",
+    "[A-Za-z]:[\\\\/]+[Uu]sers(?=[\\\\/]|[\\s\"'`)\\],;:}>|<]|$)",
+    "(?<![\\w.-])\\\\+[Uu]sers(?=[\\\\/]|[\\s\"'`)\\],;:}>|<]|$)",
+    "(?<![\\w.-])~[\\\\/]",
+    "\\$(?:\\{HOME\\}|HOME\\b)",
+    "%(?:USERPROFILE|HOMEPATH)%",
+  ].join("|"),
+);
+
+function scanForEmbeddedHomePaths(value, label, errors) {
+  if (typeof value === "string") {
+    if (EMBEDDED_HOME_PATH.test(value)) {
+      errors.push(`${label} must not contain an absolute or home path`);
+    }
+  } else if (Array.isArray(value)) {
+    value.forEach((entry, i) => scanForEmbeddedHomePaths(entry, `${label}[${i}]`, errors));
+  } else if (typeof value === "object" && value !== null) {
+    for (const [key, entry] of Object.entries(value)) {
+      scanForEmbeddedHomePaths(entry, `${label}.${key}`, errors);
+    }
+  }
+}
 export function validateResearchEvidenceManifest(manifest) {
   const errors = [];
   const isObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -68,7 +121,7 @@ export function validateResearchEvidenceManifest(manifest) {
         errors.push(`${label}[${i}].${nameField} must be a non-empty string`);
       } else {
         names.push(name);
-        if (path.isAbsolute(name) || name.split("/").includes("..")) {
+        if (!isRepoRelativeManifestPath(name)) {
           errors.push(`${label}[${i}].${nameField} must be a repo-relative path`);
         }
       }
@@ -103,6 +156,17 @@ export function validateResearchEvidenceManifest(manifest) {
 
   if (!isObject(manifest.parameters)) {
     errors.push("parameters must be an object recording every effective parameter");
+  }
+
+  // Free-text fields get the same no-home-path rule as the path fields.
+  if (isObject(run)) scanForEmbeddedHomePaths(run.command, "run.command", errors);
+  if (isObject(manifest.parameters)) {
+    scanForEmbeddedHomePaths(manifest.parameters, "parameters", errors);
+  }
+  if (Array.isArray(manifest.inputs)) {
+    manifest.inputs.forEach((entry, i) => {
+      if (isObject(entry)) scanForEmbeddedHomePaths(entry.role, `inputs[${i}].role`, errors);
+    });
   }
 
   return errors;

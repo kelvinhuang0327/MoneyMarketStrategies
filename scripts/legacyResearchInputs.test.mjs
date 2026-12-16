@@ -14,6 +14,14 @@ import {
 import { parseArgs } from "./runTwStrategyResearchStudy.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+// Every spelling of a hardcoded home path, shared by the tracked-file
+// scan below and its table test. Phase 20 covered mixed separators and
+// structured-text delimiters; the audit after #39 added the home forms
+// that need no "Users"/"home" segment at all ("~/", "$HOME", "${HOME}",
+// "%USERPROFILE%") plus "/root", so a new file cannot leak the producing
+// machine by choosing a different spelling.
+const HOME_PATH = /(?<![\w.-])\/(?:Users|home|root)(?=[\\/]|[\s"'`)\],;:}>|<]|$)|[A-Za-z]:[\\/]+Users(?=[\\/]|[\s"'`)\],;:}>|<]|$)|(?<![\w.-])\\+Users(?=[\\/]|[\s"'`)\],;:}>|<]|$)|(?<![\w.-])~[\\/]|\$(?:\{HOME\}|HOME(?![\w]))|%(?:USERPROFILE|HOMEPATH)%/i;
+
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const syntheticReport = Buffer.from(JSON.stringify({ run: { runId: "synthetic-only", interpretation: "synthetic diagnostic",
   holdoutMetrics: { accuracy: 0.4, majorityBaselineAccuracy: 0.6 } } }));
@@ -155,8 +163,7 @@ test("tracked files contain no hardcoded home path (historical records excluded)
   // was a brace, angle bracket, or pipe ("{path:/home}",
   // "<code>/Users</code>", "path=/Users|next"). Every form now
   // accepts either separator and the same delimiter set.
-  const homePath = /(?<![\w.-])\/Users(?=[\\/]|[\s"'`)\],;:}>|<]|$)|(?<![\w.-])\/home(?=[\\/]|[\s"'`)\],;:}>|<]|$)|[A-Za-z]:[\\/]+Users(?=[\\/]|[\s"'`)\],;:}>|<]|$)|(?<![\w.-])\\+Users(?=[\\/]|[\s"'`)\],;:}>|<]|$)/i;
-  const offenders = sources.filter((file) => homePath.test(readFileSync(path.join(root, file), "utf8")));
+  const offenders = sources.filter((file) => HOME_PATH.test(readFileSync(path.join(root, file), "utf8")));
   assert.deepEqual(offenders, [], "derive paths instead of hardcoding a home path");
 });
 
@@ -172,5 +179,40 @@ test("authority documentation names the legacy repository without a hardcoded ho
       document.includes("2fc90673cd79b711108e3c7d92cbaa2b6dd461dc"),
       `${relativePath} must keep the pinned legacy commit`,
     );
+  }
+});
+
+test("home path guard covers every spelling and spares relative paths", () => {
+  const offenders = [
+    "/Users/user/project",
+    "/home/user/project",
+    "/root/project",
+    "C:\\Users\\user\\project",
+    "C:/Users/user/project",
+    "\\Users\\user\\project",
+    "file:///Users/user/project",
+    "\\/Users\\/user\\/project",
+    "~/project",
+    "~\\project",
+    "$HOME/project",
+    "${HOME}/project",
+    "%USERPROFILE%\\project",
+    "{path:/home}",
+    "<code>/Users</code>",
+    "path=/Users|next",
+  ];
+  for (const value of offenders) {
+    assert.ok(HOME_PATH.test(value), `guard must reject ${JSON.stringify(value)}`);
+  }
+  const allowed = [
+    "data/home/project",
+    "packages/users/project",
+    "outputs/mms-tw-strategy-research-run-v1",
+    "https://example.com/Users/project",
+    "home crowd",
+    "$HOMEPAGE/project",
+  ];
+  for (const value of allowed) {
+    assert.ok(!HOME_PATH.test(value), `guard must allow ${JSON.stringify(value)}`);
   }
 });

@@ -114,8 +114,13 @@ permissions.
 ## Documentation index
 
 - [docs/research-evidence-manifest.md](docs/research-evidence-manifest.md) —
-  design proposal (not yet implemented) for a per-run evidence manifest that
-  records producing commit, inputs, parameters, and artifact digests.
+  implemented per-run evidence manifest (writer, validator, verifier; every
+  `research:tw` mode writes one automatically) recording producing commit,
+  inputs, parameters, and artifact digests, with the latest completeness
+  and path-hygiene audit.
+- [docs/simulator-performance-baseline.md](docs/simulator-performance-baseline.md) —
+  post-#39 simulator temporal-test performance baseline and the regression
+  thresholds that trigger a hot-path investigation.
 - [docs/research-conclusion-disclosure-template.md](docs/research-conclusion-disclosure-template.md) —
   template for writing up a research run with its guardrails, data, method,
   limitations, and bounded conclusion.
