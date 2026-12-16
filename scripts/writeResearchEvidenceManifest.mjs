@@ -4,7 +4,10 @@ import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "nod
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { validateResearchEvidenceManifest } from "./validateResearchEvidenceManifest.mjs";
+import {
+  isRepoRelativeManifestPath,
+  validateResearchEvidenceManifest,
+} from "./validateResearchEvidenceManifest.mjs";
 import { verifyResearchEvidenceManifest } from "./verifyResearchEvidenceManifest.mjs";
 
 export const EVIDENCE_MANIFEST_FILENAME = "research_evidence_manifest_v1.json";
@@ -21,7 +24,11 @@ function resolveInside(baseDir, relativePath, label) {
   if (typeof relativePath !== "string" || relativePath.length === 0) {
     throw new Error(`${label} must be a non-empty relative path`);
   }
-  if (path.isAbsolute(relativePath) || relativePath.split(/[\\/]/).includes("..")) {
+  // Same spellings the validator rejects (Windows drive/rooted/UNC,
+  // backslash traversal, "~", home env vars): on a POSIX host several of
+  // those look like harmless relative names, so check them explicitly
+  // instead of relying on path.isAbsolute alone.
+  if (!isRepoRelativeManifestPath(relativePath)) {
     throw new Error(`${label} must be a relative path without "..": ${relativePath}`);
   }
   const base = path.resolve(baseDir);

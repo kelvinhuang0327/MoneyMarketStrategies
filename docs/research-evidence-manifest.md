@@ -146,3 +146,40 @@ as normal (runs predating automatic writing), not as an error.
 
 See also: [research-conclusion-disclosure-template.md](research-conclusion-disclosure-template.md)
 for how conclusions drawn from a run should be written up.
+
+## Completeness and path-hygiene audit (2026-12-16, after #39)
+
+Manifest production, sampled at `832ab79`:
+
+| Surface | Result |
+|---|---|
+| `research:tw` canonical mode | writes manifest listing the 4 canonical artifacts |
+| `research:tw` non-canonical modes | 8/8 write a manifest listing exactly their own artifacts |
+| Tracked `outputs/retraining/` datasets | 4/4 CSVs have a sibling `.manifest.json`; 4/4 recorded `csvSha256` values match the tracked CSV bytes |
+
+So every research-run mode (9/9) and every tracked retraining dataset
+(4/4) carries its manifest. Other entry points (paper-trading session
+runners, cost-covered experiments) keep their own provenance records and
+are outside this manifest's scope; that boundary is unchanged.
+
+Path hygiene, same audit: the tracked-file home-path guard
+(`scripts/legacyResearchInputs.test.mjs`) covers the whole tracked
+surface except historical provenance records. Residual absolute home
+paths exist only inside the excluded classes, by design:
+
+| Excluded class | Files with a home path | Disposition |
+|---|---|---|
+| `.ai/` agent context | 3 | pending owner decision (M8); not touched here |
+| `data/` historical provenance | 3 | original paths are the provenance record; keep |
+| `packages/*/experiments`, `packages/*/fixtures` | 4 | historical run records; keep |
+| `scripts/*.test.mjs` fixtures | 2 | deliberate guard/validator fixtures; keep |
+| Guarded surface (everything else) | 0 | — |
+
+The audit also closed the spelling gaps the guard and this manifest's
+validator shared: home paths written without a `Users`/`home` segment
+(tilde, home environment variables), the root account's home, Windows
+drive/rooted/UNC forms, and backslash traversal were accepted by the
+validator on a POSIX host (where `path.isAbsolute` cannot see them) and
+unscanned by the guard. Both now reject/scan the whole class, including
+home paths embedded in `run.command`, `parameters`, and input roles,
+with table-driven tests for every spelling.

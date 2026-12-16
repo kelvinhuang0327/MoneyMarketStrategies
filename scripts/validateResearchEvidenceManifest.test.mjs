@@ -57,3 +57,63 @@ test("rejects unsorted artifacts and short gitCommit", () => {
   assert.ok(errors.some((e) => e.includes("sorted")));
   assert.ok(errors.some((e) => e.includes("gitCommit")));
 });
+
+test("rejects every absolute/home path spelling in path fields", () => {
+  const badPaths = [
+    "/home/user/data.json",
+    "/Users/user/data.json",
+    "C:/Users/user/data.json",
+    "C:\\Users\\user\\data.json",
+    "C:data.json",
+    "\\Users\\user\\data.json",
+    "\\\\server\\share\\data.json",
+    "~/data.json",
+    "~\\data.json",
+    "$HOME/data.json",
+    "${HOME}/data.json",
+    "%USERPROFILE%\\data.json",
+    "data\\..\\secret.json",
+    "data/../secret.json",
+    "../secret.json",
+    "data//data.json",
+    "data/",
+  ];
+  for (const badPath of badPaths) {
+    const manifest = validManifest();
+    manifest.inputs[0].path = badPath;
+    const errors = validateResearchEvidenceManifest(manifest);
+    assert.ok(
+      errors.some((e) => e.includes("repo-relative")),
+      `expected rejection for ${JSON.stringify(badPath)}, got ${JSON.stringify(errors)}`,
+    );
+  }
+  const badArtifact = validManifest();
+  badArtifact.artifacts[0].filename = "C:\\Users\\user\\a.json";
+  assert.ok(
+    validateResearchEvidenceManifest(badArtifact).some((e) => e.includes("repo-relative")),
+  );
+});
+
+test("rejects home paths embedded in command, parameters, and roles", () => {
+  const cases = [
+    (m) => { m.run.command = "node /Users/user/run.mjs"; },
+    (m) => { m.run.command = "node C:\\Users\\user\\run.mjs"; },
+    (m) => { m.parameters = { outDir: "~/outputs/run1" }; },
+    (m) => { m.parameters = { nested: [{ cache: "$HOME/.cache" }] }; },
+    (m) => { m.parameters = { win: "%USERPROFILE%\\outputs" }; },
+    (m) => { m.inputs[0].role = "/home/user/input"; },
+  ];
+  for (const mutate of cases) {
+    const manifest = validManifest();
+    mutate(manifest);
+    const errors = validateResearchEvidenceManifest(manifest);
+    assert.ok(
+      errors.some((e) => e.includes("must not contain an absolute or home path")),
+      `expected embedded-path rejection, got ${JSON.stringify(errors)}`,
+    );
+  }
+  // Repo-relative values and ordinary parameters stay valid.
+  const ok = validManifest();
+  ok.parameters = { outDir: "outputs/run1", note: "home crowd", symbol: "0056" };
+  assert.deepEqual(validateResearchEvidenceManifest(ok), []);
+});

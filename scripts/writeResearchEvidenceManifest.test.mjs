@@ -147,3 +147,33 @@ test("research run manifest fills the run record and replaces a stale manifest o
     assert.deepEqual(results.map((r) => r.status), ["MATCH"]);
   });
 });
+
+test("fails closed on Windows/home path spellings the POSIX host cannot see", () => {
+  withDirs((root) => {
+    const base = seed(root);
+    for (const badPath of [
+      "C:\\Users\\user\\input.json",
+      "C:/Users/user/input.json",
+      "\\\\server\\share\\input.json",
+      "~/input.json",
+      "$HOME/input.json",
+      "data\\..\\input.json",
+    ]) {
+      assert.throws(
+        () => buildResearchEvidenceManifest({
+          ...base,
+          inputs: [{ role: "x", path: badPath }],
+        }),
+        /relative path/,
+        badPath,
+      );
+    }
+    assert.throws(
+      () => buildResearchEvidenceManifest({
+        ...base,
+        parameters: { outDir: "/Users/user/outputs" },
+      }),
+      /invalid manifest.*must not contain an absolute or home path/,
+    );
+  });
+});
