@@ -59,3 +59,21 @@ on what data, and what the result does **not** claim.
 - Promotion status, if applicable (e.g. blocked / research candidate),
   with the blocking reason named:
 - Next step, or explicitly "no next step planned":
+
+---
+
+## Usage audit (2026-12-16, M3)
+
+Sampled at `c5af127` over the 16 tracked Markdown files. Before this
+audit the template was referenced only by the README and the manifest
+design doc, and no research write-up carried the guardrail verbatim:
+
+| Surface | Guardrail verbatim | Disposition |
+|---|---|---|
+| `packages/paper-trading/experiments/*/usage.md` (2 research write-ups) | 0/2 → 2/2 | guardrail prepended; guarded by `scripts/researchDisclosureGuard.test.mjs` |
+| Generated `research:tw` Markdown reports | variant diagnostic notes, not verbatim | unchanged; artifact bytes and hashes are evidence, revisit only with a schema-version bump |
+| `docs/simulator-performance-baseline.md`, fixture/input docs, agent context (13 files) | n/a | not research conclusions; out of template scope |
+
+So every tracked research-conclusion write-up (2/2) now carries the
+guardrail, and a new experiment write-up without it fails
+`npm run test:scripts`.

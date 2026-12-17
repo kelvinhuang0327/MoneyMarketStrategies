@@ -1,3 +1,7 @@
+> Diagnostic-only, research-only. Historical replay positions are research
+> evidence, not current trading signals. This is not investment advice and
+> does not authorize trading execution.
+
 This is one fixed retrospective development diagnostic, using the already inspected P194 cache. It is not unseen forward evidence and does not change the original frozen cost-covered exit hypothesis. The plan was committed as `54085cc` before any real replay: four frozen symbols, 2026-01-01 through 2026-08-11, 39 earlier warmup rows each, and unchanged parameters/risk/modeled costs.
 
 ```sh

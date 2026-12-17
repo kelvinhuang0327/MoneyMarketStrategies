@@ -671,3 +671,173 @@ test("formatted artifact hashes match the exact bytes supplied to the inspector"
     rmSync(runDir, { recursive: true, force: true });
   }
 });
+
+// M4: run comparison is integrated with the evidence manifest. Absence is
+// normal; a present manifest must vouch for exactly the canonical set.
+function manifestForContents(contents, overrides = {}) {
+  return {
+    schemaVersion: 1,
+    kind: "RESEARCH_EVIDENCE_MANIFEST",
+    diagnosticOnly: true,
+    run: {
+      command: "npm run research:tw",
+      startedAt: "2026-12-10T00:00:00.000Z",
+      finishedAt: "2026-12-10T00:01:00.000Z",
+      gitCommit: "b".repeat(40),
+      gitDirty: false,
+      nodeVersion: "v22.0.0",
+    },
+    inputs: [],
+    parameters: {},
+    artifacts: [...contents.entries()]
+      .map(([filename, bytes]) => ({
+        filename,
+        sha256: sha256(bytes),
+        byteCount: bytes.byteLength,
+      }))
+      .sort((a, b) => a.filename.localeCompare(b.filename)),
+    ...overrides,
+  };
+}
+
+function writeManifest(runDir, manifest) {
+  writeFileSync(
+    path.join(runDir, "research_evidence_manifest_v1.json"),
+    typeof manifest === "string" ? manifest : `${JSON.stringify(manifest, null, 2)}\n`,
+  );
+}
+
+test("manifest integration: absent is normal, matching manifest verifies", () => {
+  const absent = createRunDirectory();
+  const present = createRunDirectory();
+  try {
+    assert.equal(inspectTwResearchRun(absent.runDir).manifest.status, "ABSENT");
+    assert.match(
+      formatTwResearchRunInspection(inspectTwResearchRun(absent.runDir)),
+      /Manifest Status: ABSENT/,
+    );
+    assert.equal(runInspectorCli(["--run-dir", absent.runDir]).status, 0);
+
+    writeManifest(present.runDir, manifestForContents(present.contents));
+    const inspection = inspectTwResearchRun(present.runDir);
+    assert.equal(inspection.manifest.status, "MATCH");
+    assert.equal(inspection.manifest.gitCommit, "b".repeat(40));
+    assert.deepEqual(
+      inspection.manifest.results.map((r) => r.status),
+      ["MATCH", "MATCH", "MATCH", "MATCH"],
+    );
+    const output = formatTwResearchRunInspection(inspection);
+    assert.match(output, /Manifest Status: MATCH/);
+    assert.match(output, new RegExp(`Manifest Git Commit: ${"b".repeat(40)}`));
+    assert.equal(runInspectorCli(["--run-dir", present.runDir]).status, 0);
+  } finally {
+    rmSync(absent.runDir, { recursive: true, force: true });
+    rmSync(present.runDir, { recursive: true, force: true });
+  }
+});
+
+test("manifest integration: every unverified-manifest class fails closed", () => {
+  const cases = [
+    ["tampered artifact byte", ({ runDir, contents }) => {
+      writeManifest(runDir, manifestForContents(contents));
+      writeFileSync(path.join(runDir, CANONICAL_ARTIFACT_FILENAMES[0]), '{"artifact":"forged"}\n');
+    }, "MISMATCH"],
+    ["manifest omits a canonical artifact", ({ runDir, contents }) => {
+      const manifest = manifestForContents(contents);
+      manifest.artifacts = manifest.artifacts.filter(
+        (entry) => entry.filename !== CANONICAL_ARTIFACT_FILENAMES[1],
+      );
+      writeManifest(runDir, manifest);
+    }, "MISMATCH"],
+    ["manifest lists an extra artifact", ({ runDir, contents }) => {
+      const manifest = manifestForContents(contents);
+      manifest.artifacts.push({
+        filename: "zzz_extra.json",
+        sha256: sha256(Buffer.from("extra")),
+        byteCount: 5,
+      });
+      writeFileSync(path.join(runDir, "zzz_extra.json"), "extra");
+      writeManifest(runDir, manifest);
+    }, "MISMATCH"],
+    ["manifest is not JSON", ({ runDir }) => writeManifest(runDir, "{nope"), "INVALID"],
+    ["manifest schema invalid", ({ runDir, contents }) => {
+      const manifest = manifestForContents(contents);
+      manifest.diagnosticOnly = false;
+      writeManifest(runDir, manifest);
+    }, "INVALID"],
+  ];
+  for (const [name, arrange, expected] of cases) {
+    const run = createRunDirectory();
+    try {
+      arrange(run);
+      const inspection = inspectTwResearchRun(run.runDir);
+      assert.equal(inspection.manifest.status, expected, name);
+      assert.match(
+        formatTwResearchRunInspection(inspection),
+        new RegExp(`Manifest Status: ${expected}`),
+        name,
+      );
+      const cli = runInspectorCli(["--run-dir", run.runDir]);
+      assert.equal(cli.status, 1, name);
+      assert.match(cli.stdout, new RegExp(`Manifest Status: ${expected}`), name);
+    } finally {
+      rmSync(run.runDir, { recursive: true, force: true });
+    }
+  }
+});
+
+test("manifest integration: comparison reports manifest status and content", () => {
+  const primary = createRunDirectory();
+  const comparison = createRunDirectory();
+  const bare = createRunDirectory();
+  try {
+    writeManifest(primary.runDir, manifestForContents(primary.contents));
+    writeManifest(comparison.runDir, manifestForContents(comparison.contents));
+
+    const same = formatTwResearchRunComparison({
+      primary: inspectTwResearchRun(primary.runDir),
+      comparison: inspectTwResearchRun(comparison.runDir),
+    });
+    assert.match(same, /Primary Manifest Status: MATCH/);
+    assert.match(same, /Comparison Manifest Status: MATCH/);
+    assert.match(same, /Manifest Content Status: SAME/);
+    assert.equal(
+      runInspectorCli(["--run-dir", primary.runDir, "--compare-to", comparison.runDir]).status,
+      0,
+    );
+
+    const oneAbsent = formatTwResearchRunComparison({
+      primary: inspectTwResearchRun(primary.runDir),
+      comparison: inspectTwResearchRun(bare.runDir),
+    });
+    assert.match(oneAbsent, /Comparison Manifest Status: ABSENT/);
+    assert.match(oneAbsent, /Manifest Content Status: DIFFERENT/);
+
+    const bothAbsent = formatTwResearchRunComparison({
+      primary: inspectTwResearchRun(bare.runDir),
+      comparison: inspectTwResearchRun(bare.runDir),
+    });
+    assert.match(bothAbsent, /Manifest Content Status: ABSENT/);
+
+    // Tampering after manifesting must fail the comparison CLI even though
+    // the two directories still hold identical artifact bytes.
+    writeFileSync(
+      path.join(comparison.runDir, CANONICAL_ARTIFACT_FILENAMES[0]),
+      '{"artifact":"forged"}\n',
+    );
+    writeFileSync(
+      path.join(primary.runDir, CANONICAL_ARTIFACT_FILENAMES[0]),
+      '{"artifact":"forged"}\n',
+    );
+    const tampered = runInspectorCli([
+      "--run-dir", primary.runDir, "--compare-to", comparison.runDir,
+    ]);
+    assert.equal(tampered.status, 1);
+    assert.match(tampered.stdout, /Primary Manifest Status: MISMATCH/);
+    assert.match(tampered.stdout, /Content Status: SAME/);
+  } finally {
+    rmSync(primary.runDir, { recursive: true, force: true });
+    rmSync(comparison.runDir, { recursive: true, force: true });
+    rmSync(bare.runDir, { recursive: true, force: true });
+  }
+});

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -29,6 +29,23 @@ function checkDigestEntry(baseDir, relativePath, entry) {
   };
   const filePath = path.resolve(baseDir, relativePath);
   if (filePath !== baseDir && !filePath.startsWith(baseDir + path.sep)) {
+    result.status = "MISMATCH";
+    return result;
+  }
+  // Fail closed on anything that is not a regular file in place: a
+  // symlink (even one whose target bytes hash correctly), a directory,
+  // or a device is not the artifact the run wrote, and following it
+  // would let bytes outside the run directory vouch for the run. This
+  // matches the inspector, which requires canonical artifacts to be
+  // regular files via lstat.
+  let stats;
+  try {
+    stats = lstatSync(filePath);
+  } catch (error) {
+    result.status = error?.code === "ENOENT" ? "MISSING" : "MISMATCH";
+    return result;
+  }
+  if (!stats.isFile()) {
     result.status = "MISMATCH";
     return result;
   }

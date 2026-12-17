@@ -1,3 +1,7 @@
+> Diagnostic-only, research-only. Historical replay positions are research
+> evidence, not current trading signals. This is not investment advice and
+> does not authorize trading execution.
+
 This registers one hypothesis and a bounded offline replay; it provides no evidence of real profitability. The baseline entry, 40-bar z-score, 20-bar forced exit, risk limits and modeled costs remain fixed. Only discretionary exit is gated on estimated proceeds covering actual paid entry cost. A subsequent price gap or additional partial-fill fees can still produce a loss.
 
 Run from this checkout after the registration commit, using existing dependencies:
