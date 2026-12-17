@@ -195,28 +195,56 @@ export function fitLogisticRegression(
     config,
     classWeights,
   );
+  // Hot loop (M7 profile: fit + dot + sigmoid were ~63% of a temporal
+  // replay). Flatten inputs/targets/observation weights once and inline
+  // dot/sigmoid, reusing one gradient buffer. Every summation keeps its
+  // original order (dot left-to-right from 0, gradient accumulated row
+  // by row, index by index), so fitted weights are bit-identical.
+  const width = featureCount + 1;
+  const flatInputs = new Float64Array(partition.rows.length * width);
+  const targets = new Float64Array(partition.rows.length);
+  const observationWeights = new Float64Array(partition.rows.length);
+  for (let rowIndex = 0; rowIndex < partition.rows.length; rowIndex += 1) {
+    const row = partition.rows[rowIndex];
+    const inputs = rowInputs[rowIndex];
+    if (row === undefined || inputs === undefined) fail("model input vector is missing");
+    for (let index = 0; index < width; index += 1) {
+      const input = inputs[index];
+      if (input === undefined) fail("model input vector is incomplete");
+      flatInputs[rowIndex * width + index] = input;
+    }
+    targets[rowIndex] = row.target;
+    observationWeights[rowIndex] = observationClassWeight(row.target, classWeights);
+  }
+  const flatWeights = new Float64Array(width);
+  const gradient = new Float64Array(width);
   for (let iteration = 0; iteration < config.iterations; iteration += 1) {
-    const gradient = Array.from({ length: weights.length }, () => 0);
+    gradient.fill(0);
     for (let rowIndex = 0; rowIndex < partition.rows.length; rowIndex += 1) {
-      const row = partition.rows[rowIndex];
-      const inputs = rowInputs[rowIndex];
-      if (row === undefined || inputs === undefined) fail("model input vector is missing");
-      const error = sigmoid(dot(weights, inputs)) - row.target;
-      const observationWeight = observationClassWeight(row.target, classWeights);
-      for (let index = 0; index < gradient.length; index += 1) {
-        const input = inputs[index];
-        if (input === undefined) fail("model input vector is incomplete");
-        gradient[index] = (gradient[index] ?? 0) + observationWeight * error * input;
+      const offset = rowIndex * width;
+      let sum = 0;
+      for (let index = 0; index < width; index += 1) {
+        sum += (flatWeights[index] as number) * (flatInputs[offset + index] as number);
+      }
+      const probability = sum >= 0
+        ? 1 / (1 + Math.exp(-sum))
+        : Math.exp(sum) / (1 + Math.exp(sum));
+      const weightedError = (observationWeights[rowIndex] as number)
+        * (probability - (targets[rowIndex] as number));
+      for (let index = 0; index < width; index += 1) {
+        gradient[index] = (gradient[index] as number)
+          + weightedError * (flatInputs[offset + index] as number);
       }
     }
-    for (let index = 0; index < weights.length; index += 1) {
-      const weight = weights[index];
-      const gradientValue = gradient[index];
-      if (weight === undefined || gradientValue === undefined) fail("model state is incomplete");
+    for (let index = 0; index < width; index += 1) {
+      const weight = flatWeights[index] as number;
       const regularization = index === 0 ? 0 : config.l2 * weight;
-      weights[index] = weight - config.learningRate
-        * (gradientValue / partition.rows.length + regularization);
+      flatWeights[index] = weight - config.learningRate
+        * ((gradient[index] as number) / partition.rows.length + regularization);
     }
+  }
+  for (let index = 0; index < width; index += 1) {
+    weights[index] = flatWeights[index] as number;
   }
   const typedWeights = Object.freeze([...weights]);
   const finalRegularizedLoss = regularizedLoss(

@@ -95,4 +95,46 @@ describe("deterministic evidence identities", () => {
     expect(Object.values(firstHashes).every((hash) => /^[a-f0-9]{64}$/.test(hash))).toBe(true);
     expect(canonicalStringify(second.evidence)).toBe(canonicalStringify(first.evidence));
   });
+
+  // Values JSON cannot see used to be dropped silently, so each of these
+  // collided with a plain value (Date/Map/Set/symbol-keyed all hashed as
+  // "{}", a sparse array as if its holes were null). Hash inputs must be
+  // JSON-shaped; anything else fails closed at any nesting depth.
+  it.each([
+    ["Date", new Date(0)],
+    ["Map", new Map([["a", 1]])],
+    ["Set", new Set([1])],
+    ["typed array", new Uint8Array([1, 2])],
+    ["class instance", new (class { a = 1; })()],
+    ["symbol-keyed record", { [Symbol("s")]: 1 }],
+    ["nested Date", { d: new Date(0) }],
+    ["nested Map in array", [{ m: new Map() }]],
+    ["sparse array", [1, , 3]],
+    ["array with extra property", Object.assign([1, 2], { extra: 3 })],
+    ["bigint", { a: 1n }],
+    ["function", { a: () => 1 }],
+    ["undefined array item", [undefined]],
+    ["non-finite number", { a: Number.NaN }],
+  ])("rejects %s instead of hashing a lossy projection", (_label, value) => {
+    expect(() => hashValue(value)).toThrow(/failed closed/);
+  });
+
+  it("rejects circular structures with a fail-closed error, not a stack overflow", () => {
+    const record: Record<string, unknown> = { a: 1 };
+    record.self = record;
+    const list: unknown[] = [1];
+    list.push(list);
+    expect(() => hashValue(record)).toThrow(/circular/);
+    expect(() => hashValue(list)).toThrow(/circular/);
+  });
+
+  it("still hashes shared (non-circular) references and null-prototype records", () => {
+    const shared = { a: 1 };
+    expect(hashValue({ x: shared, y: shared })).toBe(hashValue({ x: { a: 1 }, y: { a: 1 } }));
+    const nullPrototype: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+    nullPrototype.a = 1;
+    expect(hashValue(nullPrototype)).toBe(hashValue({ a: 1 }));
+    // Key order and -0 normalization are unchanged from before the guard.
+    expect(hashValue({ b: -0, a: 1 })).toBe(hashValue({ a: 1, b: 0 }));
+  });
 });
