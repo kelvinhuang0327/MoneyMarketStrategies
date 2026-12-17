@@ -124,6 +124,11 @@ permissions.
 - [docs/simulator-performance-baseline.md](docs/simulator-performance-baseline.md) —
   post-#39 simulator temporal-test performance baseline and the regression
   thresholds that trigger a hot-path investigation.
+- [docs/deterministic-hash-and-package-graph.md](docs/deterministic-hash-and-package-graph.md) —
+  which deterministic hashes are recomputed and verified vs only
+  produced, the ranked hot-path profile after #39, and the
+  seven-package dependency graph guarded by
+  `scripts/checkPackageDependencyDirection.mjs`.
 - [docs/research-conclusion-disclosure-template.md](docs/research-conclusion-disclosure-template.md) —
   template for writing up a research run with its guardrails, data, method,
   limitations, and bounded conclusion.

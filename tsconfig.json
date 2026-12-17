@@ -8,7 +8,13 @@
       "path": "./packages/research-kernel"
     },
     {
+      "path": "./packages/experiment-registry"
+    },
+    {
       "path": "./packages/strategy-simulator"
+    },
+    {
+      "path": "./packages/research-runner"
     },
     {
       "path": "./packages/execution-gateway"

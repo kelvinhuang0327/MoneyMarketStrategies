@@ -32,7 +32,20 @@ const SHA256_ROUND_CONSTANTS = Object.freeze([
   0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ]);
 
-function utf8Bytes(value: string): number[] {
+// The only caller hashes canonical JSON text, where JSON.stringify has
+// already escaped lone surrogates, so TextEncoder's replacement of lone
+// surrogates can never trigger and its output is byte-identical to the
+// manual encoder below (kept as the fallback for runtimes without it).
+interface Utf8Encoder {
+  encode(value: string): Uint8Array;
+}
+const TextEncoderConstructor = (globalThis as {
+  TextEncoder?: new () => Utf8Encoder;
+}).TextEncoder;
+const textEncoder = TextEncoderConstructor ? new TextEncoderConstructor() : undefined;
+
+function utf8Bytes(value: string): Uint8Array | number[] {
+  if (textEncoder !== undefined) return textEncoder.encode(value);
   const bytes: number[] = [];
   for (let index = 0; index < value.length; index += 1) {
     const codePoint = value.codePointAt(index);
@@ -135,7 +148,13 @@ function sha256(value: string): string {
   return Array.from(hash, (part) => (part >>> 0).toString(16).padStart(8, "0")).join("");
 }
 
-function canonicalize(value: unknown): unknown {
+// Only JSON-shaped values may enter a deterministic hash. Anything else
+// (Date, Map, Set, typed arrays, class instances, symbol keys, sparse
+// arrays, cycles) used to canonicalize by dropping the parts JSON cannot
+// see, so distinct values collided on the same hash (e.g. a Date, a Map
+// and {} all hashed as "{}"). Fail closed instead; plain-object hashes
+// are unchanged.
+function canonicalize(value: unknown, ancestors: Set<object> = new Set()): unknown {
   if (
     value === null
     || typeof value === "string"
@@ -147,15 +166,33 @@ function canonicalize(value: unknown): unknown {
     if (!Number.isFinite(value)) fail("cannot hash a non-finite number");
     return Object.is(value, -0) ? 0 : value;
   }
-  if (Array.isArray(value)) return value.map((item) => canonicalize(item));
+  if (Array.isArray(value)) {
+    if (ancestors.has(value)) fail("cannot canonicalize a circular structure");
+    if (Object.keys(value).length !== value.length) {
+      fail("cannot canonicalize a sparse array or an array with extra properties");
+    }
+    ancestors.add(value);
+    const items = value.map((item) => canonicalize(item, ancestors));
+    ancestors.delete(value);
+    return items;
+  }
   if (typeof value === "object") {
+    const prototype: unknown = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      fail("cannot canonicalize a non-plain object");
+    }
+    if (Object.getOwnPropertySymbols(value).length > 0) {
+      fail("cannot canonicalize symbol-keyed properties");
+    }
+    if (ancestors.has(value)) fail("cannot canonicalize a circular structure");
+    ancestors.add(value);
     const record = value as Record<string, unknown>;
-    return Object.fromEntries(
-      Object.keys(record)
-        .sort()
-        .filter((key) => record[key] !== undefined)
-        .map((key) => [key, canonicalize(record[key])]),
-    );
+    const entries = Object.keys(record)
+      .sort()
+      .filter((key) => record[key] !== undefined)
+      .map((key) => [key, canonicalize(record[key], ancestors)] as const);
+    ancestors.delete(value);
+    return Object.fromEntries(entries);
   }
   fail(`cannot canonicalize ${typeof value}`);
 }
