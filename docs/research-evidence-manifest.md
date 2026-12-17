@@ -183,3 +183,37 @@ validator on a POSIX host (where `path.isAbsolute` cannot see them) and
 unscanned by the guard. Both now reject/scan the whole class, including
 home paths embedded in `run.command`, `parameters`, and input roles,
 with table-driven tests for every spelling.
+
+## Fail-closed drill and inspector integration (2026-12-16, M2+M4)
+
+The mismatch drill now covers the whole tamper class table-driven in
+`scripts/verifyResearchEvidenceManifest.test.mjs`: byte flip at equal
+length, truncation, appended byte, emptied file, missing file, a
+directory in place of the artifact, edited manifest digest, and edited
+byte count all report `MISMATCH`/`MISSING`, and the verifier CLI exits
+0 only on a full `MATCH` (1 on mismatch/invalid, 2 on usage). The drill
+found one real hole: an artifact replaced by a symlink to identical
+bytes outside the run directory reported `MATCH`, because the verifier
+followed the link. The verifier now requires every artifact and input
+to be a regular file in place (`lstat`, matching the inspector's
+canonical-artifact rule); a symlink, directory, or device is `MISMATCH`
+even when its target bytes hash correctly.
+
+Run inspection and comparison (`npm run inspect:research-run`) are now
+integrated with the manifest instead of hashing current bytes alone:
+
+| Manifest state | Inspector status | CLI exit |
+|---|---|---|
+| No manifest (pre-automatic-writing run) | `ABSENT` | 0 |
+| Lists exactly the 4 canonical artifacts, all digests match | `MATCH` (+ `gitCommit`/`gitDirty`) | 0 |
+| Digest mismatch, or canonical artifact omitted, or extra artifact listed | `MISMATCH` | 1 |
+| Non-regular file, invalid JSON, or schema-invalid | `INVALID` | 1 |
+
+The report is always printed as evidence; only the exit code fails
+closed. Comparison additionally reports each side's manifest status and
+a descriptive `Manifest Content Status` (`SAME`/`DIFFERENT`/`ABSENT`) —
+two runs of identical artifacts normally have `DIFFERENT` manifests
+because run timestamps differ, so that line describes provenance, not
+quality. In particular, two directories tampered to identical bytes
+still compare `SAME` per artifact but now fail the CLI with both
+manifests `MISMATCH`.

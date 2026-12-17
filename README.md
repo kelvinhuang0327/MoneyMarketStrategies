@@ -84,8 +84,11 @@ npm run inspect:research-run -- \
 ```
 
 Both runs must contain the existing four canonical `research:tw` artifacts.
-`SAME` and `DIFFERENT` refer only to exact file-content SHA-256 hashes,
-computed locally and not verified against a manifest. The prediction-result
+`SAME` and `DIFFERENT` refer only to exact file-content SHA-256 hashes
+computed locally. When a run carries its evidence manifest, the inspector
+also verifies it against the artifacts on disk (`MATCH` / `MISMATCH` /
+`INVALID`; a present-but-unverified manifest makes the CLI exit non-zero,
+while an absent manifest is normal for older runs). The prediction-result
 sections reuse the existing validated summaries. The comparison does not
 declare one run better than the other.
 

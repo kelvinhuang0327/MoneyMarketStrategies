@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Read-only CLI inspector for one or two completed research:tw output directories.
-// Inventories only the four canonical artifacts and delegates prediction-result
-// validation and concise summary formatting to the existing implementations.
+// Inventories the four canonical artifacts, verifies the sibling evidence
+// manifest when one is present (absence is normal for runs predating
+// automatic manifest writing), and delegates prediction-result validation
+// and concise summary formatting to the existing implementations.
 
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
@@ -11,6 +13,9 @@ import { fileURLToPath } from "node:url";
 import { readPredictionRetrainingResultArtifact } from "@mms/contracts";
 
 import { formatPredictionRetrainingResultSummary } from "./inspectPredictionRetrainingResult.mjs";
+import { verifyResearchEvidenceManifest } from "./verifyResearchEvidenceManifest.mjs";
+
+export const EVIDENCE_MANIFEST_FILENAME = "research_evidence_manifest_v1.json";
 
 export const CANONICAL_ARTIFACT_FILENAMES = Object.freeze([
   "tw_strategy_research_study_v1.json",
@@ -125,6 +130,85 @@ function readCanonicalArtifact(runDir, filename) {
 }
 
 /**
+ * Verifies the sibling evidence manifest of one run directory.
+ *
+ * Absence is normal (runs predating automatic manifest writing) and is
+ * reported as ABSENT, never as an error. A manifest that is present,
+ * however, must vouch for exactly the four canonical artifacts: an
+ * unreadable, non-regular, unparseable, or schema-invalid manifest is
+ * INVALID, and a valid manifest whose digests disagree with the bytes
+ * on disk — or that omits a canonical artifact or lists an extra one —
+ * is MISMATCH. Only a manifest listing exactly the canonical set with
+ * every digest matching is MATCH, so a comparison can never silently
+ * treat tampered or unevidenced bytes as a verified run.
+ */
+function inspectEvidenceManifest(runDir) {
+  const manifestPath = path.join(runDir, EVIDENCE_MANIFEST_FILENAME);
+  let stats;
+  try {
+    stats = lstatSync(manifestPath);
+  } catch (error) {
+    if (error?.code === "ENOENT") {
+      return { status: "ABSENT", filename: EVIDENCE_MANIFEST_FILENAME, errors: [], results: [] };
+    }
+    return {
+      status: "INVALID",
+      filename: EVIDENCE_MANIFEST_FILENAME,
+      errors: [`failed to access manifest: ${error.message}`],
+      results: [],
+    };
+  }
+  if (!stats.isFile()) {
+    return {
+      status: "INVALID",
+      filename: EVIDENCE_MANIFEST_FILENAME,
+      errors: ["manifest is not a regular file"],
+      results: [],
+    };
+  }
+
+  const bytes = readFileSync(manifestPath);
+  const identity = {
+    filename: EVIDENCE_MANIFEST_FILENAME,
+    byteCount: bytes.byteLength,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+  };
+  let manifest;
+  try {
+    manifest = JSON.parse(bytes.toString("utf8"));
+  } catch (error) {
+    return { ...identity, status: "INVALID", errors: [`manifest is not valid JSON: ${error.message}`], results: [] };
+  }
+
+  const { errors, results } = verifyResearchEvidenceManifest(manifest, runDir);
+  if (errors.length > 0) {
+    return { ...identity, status: "INVALID", errors, results: [] };
+  }
+
+  const listed = manifest.artifacts.map((entry) => entry.filename);
+  const discrepancies = [
+    ...CANONICAL_ARTIFACT_FILENAMES
+      .filter((filename) => !listed.includes(filename))
+      .map((filename) => `manifest does not list canonical artifact: ${filename}`),
+    ...listed
+      .filter((filename) => !CANONICAL_ARTIFACT_FILENAMES.includes(filename))
+      .map((filename) => `manifest lists non-canonical artifact: ${filename}`),
+  ];
+  const status = discrepancies.length === 0
+    && results.every((result) => result.status === "MATCH")
+    ? "MATCH"
+    : "MISMATCH";
+  return {
+    ...identity,
+    status,
+    errors: discrepancies,
+    results,
+    gitCommit: manifest.run.gitCommit,
+    gitDirty: manifest.run.gitDirty,
+  };
+}
+
+/**
  * Reads and validates one completed research:tw output directory.
  */
 export function inspectTwResearchRun(runDir) {
@@ -145,13 +229,37 @@ export function inspectTwResearchRun(runDir) {
     throw new Error(`prediction-result artifact validation failed: ${error.message}`);
   }
 
-  return { artifacts, predictionResult };
+  return { artifacts, predictionResult, manifest: inspectEvidenceManifest(resolvedRunDir) };
+}
+
+function manifestOf(inspection) {
+  return inspection.manifest
+    ?? { status: "ABSENT", filename: EVIDENCE_MANIFEST_FILENAME, errors: [], results: [] };
+}
+
+function appendManifestLines(lines, manifest, labelPrefix = "") {
+  lines.push(`${labelPrefix}Manifest Status: ${manifest.status}`);
+  if (manifest.status === "ABSENT") return;
+  lines.push(`${labelPrefix}Manifest Filename: ${manifest.filename}`);
+  lines.push(`${labelPrefix}Manifest Byte Count: ${manifest.byteCount}`);
+  lines.push(`${labelPrefix}Manifest Computed SHA-256: ${manifest.sha256}`);
+  if (manifest.gitCommit !== undefined) {
+    lines.push(`${labelPrefix}Manifest Git Commit: ${manifest.gitCommit}`);
+    lines.push(`${labelPrefix}Manifest Git Dirty: ${manifest.gitDirty}`);
+  }
+  for (const result of manifest.results) {
+    lines.push(`${labelPrefix}Manifest Artifact Status: ${result.status}: ${result.filename}`);
+  }
+  for (const error of manifest.errors) {
+    lines.push(`${labelPrefix}Manifest Error: ${error}`);
+  }
 }
 
 /**
  * Formats a deterministic human-readable research-run inventory and summary.
  */
-export function formatTwResearchRunInspection({ artifacts, predictionResult }) {
+export function formatTwResearchRunInspection(inspection) {
+  const { artifacts, predictionResult } = inspection;
   const lines = [
     "MMS TW RESEARCH RUN INSPECTION",
     "",
@@ -164,6 +272,10 @@ export function formatTwResearchRunInspection({ artifacts, predictionResult }) {
     lines.push(`Computed SHA-256: ${artifact.sha256}`);
     lines.push("");
   }
+
+  lines.push("EVIDENCE MANIFEST");
+  appendManifestLines(lines, manifestOf(inspection));
+  lines.push("");
 
   lines.push("PREDICTION-RESULT SUMMARY");
   lines.push(formatPredictionRetrainingResultSummary(predictionResult).trimEnd());
@@ -200,6 +312,21 @@ export function formatTwResearchRunComparison({ primary, comparison }) {
     lines.push("");
   }
 
+  const primaryManifest = manifestOf(primary);
+  const comparisonManifest = manifestOf(comparison);
+  lines.push("EVIDENCE MANIFESTS");
+  appendManifestLines(lines, primaryManifest, "Primary ");
+  appendManifestLines(lines, comparisonManifest, "Comparison ");
+  const manifestContentStatus = primaryManifest.status === "ABSENT"
+    && comparisonManifest.status === "ABSENT"
+    ? "ABSENT"
+    : primaryManifest.sha256 !== undefined
+        && primaryManifest.sha256 === comparisonManifest.sha256
+      ? "SAME"
+      : "DIFFERENT";
+  lines.push(`Manifest Content Status: ${manifestContentStatus}`);
+  lines.push("");
+
   lines.push("PRIMARY PREDICTION-RESULT SUMMARY");
   lines.push(formatPredictionRetrainingResultSummary(primary.predictionResult).trimEnd());
   lines.push("");
@@ -216,8 +343,19 @@ export async function main(argv = process.argv.slice(2)) {
   const { runDir, compareTo } = parseArgs(argv);
   const primaryInspection = inspectTwResearchRun(runDir);
 
+  // Fail closed: the report is always printed as evidence, but a present
+  // manifest that does not verify (MISMATCH / INVALID) makes the CLI exit
+  // non-zero. An absent manifest stays a normal, zero-exit outcome.
+  const failIfManifestUnverified = (...inspections) => {
+    if (inspections.some(({ manifest }) => manifest.status === "MISMATCH"
+      || manifest.status === "INVALID")) {
+      process.exitCode = 1;
+    }
+  };
+
   if (compareTo === undefined) {
     process.stdout.write(formatTwResearchRunInspection(primaryInspection));
+    failIfManifestUnverified(primaryInspection);
     return;
   }
 
@@ -226,6 +364,7 @@ export async function main(argv = process.argv.slice(2)) {
     primary: primaryInspection,
     comparison: comparisonInspection,
   }));
+  failIfManifestUnverified(primaryInspection, comparisonInspection);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
