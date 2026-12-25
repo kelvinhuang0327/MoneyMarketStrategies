@@ -323,7 +323,7 @@ async function fetchTwseMonth(url: string, symbol: string, month: string, throug
   throw new Error(`TWSE STOCK_DAY fetch failed for ${symbol} ${month} after ${MAX_RETRIES} attempts: ${detail}`);
 }
 
-function taipeiDate(now = new Date()): string {
+export function taipeiDate(now = new Date()): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Taipei",
     year: "numeric",
