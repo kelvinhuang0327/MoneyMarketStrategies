@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "artifactId": "luck-check-calibration-v1",
+  "dataKind": "SYNTHETIC_ONLY",
+  "protocolPath": "packages/paper-trading/luck-check-protocol-v1.json",
+  "protocolSha256": "614fb590df28ecbe4dc3b86994e171a9840d11687adb9db0a8685e56dd0a34ce",
+  "simulations": 4000,
+  "resamplesPerSimulation": 999,
+  "evaluationDays": 1203,
+  "expectedBlockLength": 11,
+  "noEdge": {
+    "falsePositives": 181,
+    "falsePositiveRate": 0.04525,
+    "standardError": 0.0032864280571769707,
+    "acceptedRange": {
+      "minimum": 0.03,
+      "maximum": 0.07
+    }
+  },
+  "knownEdge": [
+    {
+      "annualEdgePercent": 2,
+      "totalEdgeTwd": 6159.36,
+      "detections": 157,
+      "detectionRate": 0.03925
+    },
+    {
+      "annualEdgePercent": 5,
+      "totalEdgeTwd": 15398.4,
+      "detections": 824,
+      "detectionRate": 0.206
+    },
+    {
+      "annualEdgePercent": 10,
+      "totalEdgeTwd": 30796.8,
+      "detections": 2976,
+      "detectionRate": 0.744
+    },
+    {
+      "annualEdgePercent": 20,
+      "totalEdgeTwd": 61593.6,
+      "detections": 3995,
+      "detectionRate": 0.99875
+    }
+  ],
+  "accepted": true,
+  "exceedancesSha256": "0f83f3689161a992dfbf8dd1e789cc25d2fdb51727cb27df11d1c10661dd3843",
+  "reproducibilityPrefix": {
+    "simulations": 100,
+    "falsePositives": 3,
+    "detections": [
+      4,
+      23,
+      70,
+      100
+    ],
+    "exceedancesSha256": "fae58359cd511eba47b766dad6f282c8b6d0a7fc3f19682e99e4f36f6201ec4a"
+  }
+}

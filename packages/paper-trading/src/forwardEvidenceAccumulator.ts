@@ -8,6 +8,7 @@ import {
   loadFrozenCrossSymbolChallenger,
 } from "./crossSymbolWinRateValidationV1.js";
 import { CROSS_SYMBOL_RESEARCH_RISK_V1 } from "./crossSymbolResearchRisk.js";
+import { assertForwardStrategiesAdmitted, type ForwardStrategyRegistration } from "./forwardStrategyAdmission.js";
 import {
   evaluateZScoreCrossSymbolForward,
   fetchZScoreForwardRowsAfter,
@@ -98,6 +99,7 @@ interface RunOptions {
   readonly projectRoot?: string;
   readonly fetchRows?: (previousForwardEnd: string) => Promise<FetchResult>;
   readonly evaluate?: typeof evaluateZScoreCrossSymbolForward;
+  readonly strategyRegistry?: readonly ForwardStrategyRegistration[];
 }
 
 export function asRecord(value: unknown, label: string): Record<string, unknown> {
@@ -649,6 +651,10 @@ export async function runForwardEvidenceAccumulator(options: RunOptions = {}): P
   const root = resolve(options.projectRoot ?? PROJECT_ROOT);
   const before = await readImmutableAuthorities(root);
   let state = await readState(root);
+  // Before any network access or write: a strategy without passing evidence never starts.
+  await assertForwardStrategiesAdmitted(
+    root, [state.legacyIdentity.id, state.challengerIdentity.id], options.strategyRegistry,
+  );
   const previousForwardEnd = state.latestForwardDate;
   const fetchResult = await (options.fetchRows ?? fetchZScoreForwardRowsAfter)(previousForwardEnd);
   if (!validUtcTimestamp(fetchResult.fetchedAtUtc)) throw new TypeError("fetch result fetchedAtUtc must be a canonical UTC timestamp");
