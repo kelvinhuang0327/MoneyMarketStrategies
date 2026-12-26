@@ -28,6 +28,7 @@ Show, in a few lines of Chinese, whether the frozen strategies can be compared
 yet, how old the forward data is, and which command to run next:
 
 ```sh
+npm run build
 npm run paper:status
 npm run --silent paper:status -- --json --as-of 2026-12-25
 ```
