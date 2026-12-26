@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "artifactId": "luck-check-v1",
+  "classification": "RETROSPECTIVE_LUCK_CHECK_NOT_INVESTMENT_ADVICE",
+  "conclusions": [
+    "分不出是不是運氣：比同曝險持有多賺 908.04 元，12 個候選都沒有優勢時，挑最好的那個也有 83.1% 的機會做到（5% 以下才算過關）。",
+    "需要多少天：照目前的優勢大小，只看這一個候選也要約 1,688,746 個交易日（約 6,755 年）才有八成機會分辨出來。",
+    "建議：不進前瞻觀察。"
+  ],
+  "protocolPath": "packages/paper-trading/luck-check-protocol-v1.json",
+  "protocolSha256": "614fb590df28ecbe4dc3b86994e171a9840d11687adb9db0a8685e56dd0a34ce",
+  "calibrationPath": "packages/paper-trading/luck-check-calibration-v1.json",
+  "calibrationSha256": "88b294bc7af1e82088b59a43f37d69c391f9bb8119c1adacaac1fafa97f47176",
+  "selectionPath": "packages/paper-trading/cost-gated-selection-v1.json",
+  "selectionSha256": "ce11d5920ab89c1faa2c2b3c3bc9d720b7676fa6890881026bf2f51e9f65519a",
+  "historicalInputSha256": "ba4ee5760e1f12e2c0eb67eaee66adf773374d8f4e37f629416098316bc091d7",
+  "historicalDataEnd": "2026-08-11",
+  "candidateId": "trend-sma-60-every-20-volfilter-on",
+  "candidateCount": 12,
+  "test": {
+    "evaluationDays": 1205,
+    "excess": "908.04",
+    "pValue": 0.8314168583141686,
+    "status": "NOT_DISTINGUISHABLE_FROM_LUCK",
+    "alpha": 0.05,
+    "statistic": "SUM_OF_DAILY_EXCESS_OVER_SAME_EXPOSURE_HOLD",
+    "startDate": "2021-08-24",
+    "endDate": "2026-08-11",
+    "expectedBlockLength": 11,
+    "resamples": 10000,
+    "seed": 20261226
+  },
+  "luckOfTheBest": {
+    "median": "10754.41",
+    "percentile95": "32416.81"
+  },
+  "requiredDays": {
+    "power": 0.8,
+    "thisCandidateOnly": 1688746,
+    "bestOfAllCandidates": 2819410
+  },
+  "excessBySymbol": [
+    {
+      "symbol": "0050",
+      "evaluationDays": 1200,
+      "excess": "-2249.18"
+    },
+    {
+      "symbol": "0056",
+      "evaluationDays": 1203,
+      "excess": "-483.72"
+    },
+    {
+      "symbol": "2317",
+      "evaluationDays": 1203,
+      "excess": "4134.74"
+    },
+    {
+      "symbol": "2330",
+      "evaluationDays": 1203,
+      "excess": "-493.80"
+    }
+  ],
+  "descriptiveOnly": {
+    "excessStandardDeviation": "13671.29",
+    "leaveOneSymbolOut": [
+      {
+        "withoutSymbol": "0050",
+        "evaluationDays": 1204,
+        "excess": "3157.22",
+        "pValue": 0.7669233076692331,
+        "status": "NOT_DISTINGUISHABLE_FROM_LUCK"
+      },
+      {
+        "withoutSymbol": "0056",
+        "evaluationDays": 1205,
+        "excess": "1391.76",
+        "pValue": 0.8142185781421858,
+        "status": "NOT_DISTINGUISHABLE_FROM_LUCK"
+      },
+      {
+        "withoutSymbol": "2317",
+        "evaluationDays": 1205,
+        "excess": "-3226.70",
+        "pValue": 0.9215078492150784,
+        "status": "NOT_DISTINGUISHABLE_FROM_LUCK"
+      },
+      {
+        "withoutSymbol": "2330",
+        "evaluationDays": 1205,
+        "excess": "1401.84",
+        "pValue": 0.8456154384561544,
+        "status": "NOT_DISTINGUISHABLE_FROM_LUCK"
+      }
+    ],
+    "blockLengthSensitivity": [
+      {
+        "expectedBlockLength": 6,
+        "pValue": 0.8252174782521747
+      },
+      {
+        "expectedBlockLength": 22,
+        "pValue": 0.8515148485151485
+      }
+    ]
+  }
+}

@@ -47,6 +47,7 @@ stale after more than five weekdays (national holidays are not subtracted).
 
 The `歷史回測` line says whether the strategies now under forward observation made
 or lost money historically after costs. It comes from the selection result below.
+The last lines give the luck check of the currently selected candidate.
 
 ## Cost-gated strategy selection
 
@@ -66,6 +67,27 @@ The result is `packages/paper-trading/cost-gated-selection-v1.json`.
 `NO_CANDIDATE` is a normal outcome (exit code 0) and never relaxes the rules. A
 selected candidate does not start a forward batch, and passing on already-seen
 history is not evidence that a strategy works.
+
+## Luck check and the forward gate
+
+```sh
+npm run paper:luck-check            # a few seconds
+npm run paper:luck-check:calibrate  # about a minute, synthetic data only
+```
+
+The best of 12 candidates looks good by luck alone. The luck check resamples the
+daily excess over holding (White reality check, stationary bootstrap) and passes
+only when that luck explains the advantage less than 5% of the time. The method,
+seed and accepted calibration range are fixed in
+`packages/paper-trading/luck-check-protocol-v1.json`, committed before any
+result; the real result is refused unless the calibration was accepted. The
+current candidate did not pass: see `packages/paper-trading/luck-check-v1.json`.
+
+`npm run paper:update-forward-evidence` starts only if every strategy in
+`FORWARD_STRATEGY_REGISTRY` (`src/forwardStrategyAdmission.ts`) either is one of
+the two that began before this check existed, both of which lost money
+historically, or points to a hash-pinned luck-check result that passed the cost
+gates and the luck check. To add a strategy, register its result file there.
 
 ## Prediction result inspector
 

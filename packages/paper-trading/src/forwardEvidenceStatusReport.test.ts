@@ -11,6 +11,8 @@ import {
 import {
   COST_GATED_RESULT_PATH,
   countWeekdaysAfter,
+  LUCK_CHECK_RESULT_PATH,
+  luckCheckConclusions,
   MAX_FRESH_WEEKDAY_LAG,
   runPaperStatusCli,
   type PaperStatusReport,
@@ -34,6 +36,7 @@ const FROZEN_FILES = [
   "packages/paper-trading/zscore-win-rate-strategy-risk-normalized-v1.json",
   "packages/paper-trading/win-rate-strategy-family-v1.json",
   COST_GATED_RESULT_PATH,
+  LUCK_CHECK_RESULT_PATH,
 ] as const;
 const FIRST_BATCH = `${FORWARD_EVIDENCE_BATCH_DIRECTORY}/2026-10-01-2026-10-02`;
 const TWO_DAYS = ["2026-10-01", "2026-10-02"];
@@ -175,6 +178,10 @@ describe("paper:status", () => {
       "新策略：完成交易 0/12，有交易的標的 0/3，勝率無法計算（還沒有完成交易）；每檔還差 4 個交易日才可能出訊號（需 40 個交易日）",
       "舊策略：完成交易 0/12，有交易的標的 0/3，勝率無法計算（還沒有完成交易）；已暖身完（需 20 個交易日）",
       "歷史回測（扣成本）：新策略賠 854.16 元（136 筆）、舊策略賠 4079.66 元（135 筆）；再計入最低手續費 20 元：新策略賠 5788.09 元、舊策略賠 8790.54 元",
+      "前瞻資格：新策略、舊策略是檢定前就開始，歷史上賠錢",
+      "候選 trend-sma-60-every-20-volfilter-on：分不出是不是運氣：比同曝險持有多賺 908.04 元，12 個候選都沒有優勢時，挑最好的那個也有 83.1% 的機會做到（5% 以下才算過關）。",
+      "需要多少天：照目前的優勢大小，只看這一個候選也要約 1,688,746 個交易日（約 6,755 年）才有八成機會分辨出來。",
+      "建議：不進前瞻觀察。",
       "下一步：npm run paper:update-forward-evidence（更新資料，會連網並寫入新批次）",
       "",
     ].join("\n"));
@@ -231,7 +238,10 @@ describe("paper:status", () => {
     const result = await run("--as-of", asOf);
     expect(result.exitCode).toBe(exitCode);
     for (const expected of text) expect(result.text).toContain(expected);
-    if (result.report.strategies.every(({ completedTrades }) => completedTrades === 0)) expect(result.text).not.toMatch(/\d%/);
+    if (result.report.strategies.every(({ completedTrades }) => completedTrades === 0)) {
+      // The candidate's luck-check line quotes a probability; no other line may show a percentage.
+      expect(result.text.split("\n").filter((line) => !line.startsWith("候選 ")).join("\n")).not.toMatch(/\d%/);
+    }
     expect(result.stderr).toBe("");
   });
 
@@ -321,6 +331,39 @@ describe("paper:status", () => {
     expect(actual.exitCode).toBe(error === undefined ? 2 : 1);
     if (error === undefined) expect(actual.text).toContain(`\n歷史回測（扣成本）：${text}`);
     else expect(actual.stderr).toMatch(error);
+  });
+
+  it.each([
+    {
+      name: "an advantage that passed", change: { pValue: 0.012, status: "PASSED", excess: "40000.00" }, days: 900,
+      text: [
+        "分得出不是運氣：比同曝險持有多賺 40000.00 元，12 個候選都沒有優勢時，挑最好的那個只有 1.2% 的機會做到",
+        "約 900 個交易日（約 3.6 年）", "建議：可以排進前瞻觀察。",
+      ],
+    },
+    { name: "too few days", change: { pValue: null, status: "NOT_EVALUABLE" }, days: null, text: ["無法判斷是不是運氣：天數太少。", "看不到優勢，無法估計。", "建議：不進前瞻觀察。"] },
+    { name: "a claimed pass its p-value does not support", change: { status: "PASSED" }, error: /does not match its own numbers/ },
+    { name: "a claimed pass on a loss", change: { status: "PASSED", pValue: 0.01, excess: "-1.00" }, error: /does not match its own numbers/ },
+    { name: "an impossible p-value", change: { pValue: 0 }, error: /not a probability/ },
+    { name: "an unreadable amount", change: { excess: 908.04 }, error: /two decimals/ },
+    { name: "another candidate", candidateId: "trend-sma-120-every-20-volfilter-on", error: /does not check the candidate selected/ },
+  ])("shows the selected candidate's luck check: $name", async ({ change, days, candidateId, text, error }) => {
+    await writeEvidence(alignedRows(TWO_DAYS));
+    const path = resolve(root, LUCK_CHECK_RESULT_PATH);
+    const result = JSON.parse(await readFile(path, "utf8")) as { candidateId: string; test: object; requiredDays: { thisCandidateOnly: unknown } };
+    Object.assign(result.test, change);
+    if (days !== undefined) result.requiredDays.thisCandidateOnly = days;
+    if (candidateId !== undefined) result.candidateId = candidateId;
+    await writeFile(path, JSON.stringify(result));
+    const actual = await run("--as-of", "2026-10-05");
+    expect(actual.exitCode).toBe(error === undefined ? 2 : 1);
+    if (error !== undefined) expect(actual.stderr).toMatch(error);
+    for (const expected of text ?? []) expect(actual.text).toContain(expected);
+  });
+
+  it("repeats the conclusions stored in the checked-in result", async () => {
+    const result = JSON.parse(await readFile(resolve(process.cwd(), LUCK_CHECK_RESULT_PATH), "utf8")) as Parameters<typeof luckCheckConclusions>[0] & { conclusions: string[] };
+    expect(luckCheckConclusions(result)).toEqual(result.conclusions);
   });
 
   it.each([
