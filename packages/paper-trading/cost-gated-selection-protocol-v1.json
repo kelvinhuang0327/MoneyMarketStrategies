@@ -1,0 +1,194 @@
+{
+  "schemaVersion": 1,
+  "protocolId": "cost-gated-selection-protocol-v1",
+  "registration": {
+    "rule": "這份協議在執行任何候選之前單獨 commit。看到結果後不可改條件、候選、成本或分段；要改就另開 v2。",
+    "factsSeenBeforeRegistration": [
+      "只看過資料品質：每檔筆數、缺哪些交易日、單日漲跌超過 10% 的日期、起訖價與最高最低價。沒有跑過任何一個候選。",
+      "這份歷史資料在 repo 內已被多次研究使用，不是沒看過的資料。過關只代表可以排進前瞻觀察，不代表策略有效。"
+    ]
+  },
+  "data": {
+    "inputPath": "data/market/p194-twstock-ohlcv-v1/p194_twstock_ohlcv_export.csv",
+    "sha256": "ba4ee5760e1f12e2c0eb67eaee66adf773374d8f4e37f629416098316bc091d7",
+    "symbols": [
+      "0050",
+      "0056",
+      "2317",
+      "2330",
+      "2454"
+    ],
+    "startDate": "2020-01-02",
+    "cutoffDate": "2026-08-11",
+    "price": "RAW_CLOSE",
+    "corporateActions": [
+      {
+        "symbol": "0050",
+        "type": "SPLIT",
+        "effectiveDate": "2025-06-18",
+        "postToPreShareRatio": 4,
+        "existingTreatment": "packages/paper-trading/historical-action-cost-config-v2.json"
+      }
+    ],
+    "corporateActionPolicy": "沿用 repo 對 0050 分割的處理：指標把分割後價格乘 4 再比較；部位用原始股數，分割前最後一日強制出清，分割後重新開始，不跨分割持有。",
+    "unhandledJumpPolicy": {
+      "maximumDailyMovePercent": 10,
+      "rule": "相鄰兩筆收盤價變動超過 10%（台股漲跌幅上限），又不是上面列出的公司行動，代表有 repo 沒處理的除權息跳動，整檔排除並寫進結果。"
+    },
+    "missingDatePolicy": {
+      "maximumMissingTradingDates": 5,
+      "rule": "交易日曆是五檔日期的聯集。缺日不補值，指標只數實際有的資料列，委託在下一筆實際資料成交。缺超過 5 天，或沒有開始日、截止日的標的，整檔排除並寫進結果。"
+    },
+    "cashDividends": "兩邊（候選和持有對照）都不計現金股利，所以淨損益會偏低。"
+  },
+  "walkForward": {
+    "policy": "ROLLING_ORIGIN_3_EQUAL_ROW_FOLDS_PER_SYMBOL",
+    "implementation": "buildZScoreRollingOriginFolds",
+    "rule": "每檔依列數切成 floor(n/4)、floor(n/2)、floor(3n/4)、n。前 1/4 只供暖身，後三段逐段驗證；指標只用當下和之前的收盤價。每段資金重新開始。",
+    "segmentEnd": "每段（以及分割前最後一日）最後一筆收盤強制出清並付成本。強制出清的損益計入淨損益，但不算完成交易。"
+  },
+  "execution": {
+    "signal": "收盤後決定，下一筆收盤成交（alwaysFillNextEvent）",
+    "initialCapitalMinor": "10000000",
+    "maximumExposureMinor": "2000000",
+    "targetNotionalMinor": "1600000",
+    "maximumPositionQuantity": 1000,
+    "sizing": "空手進場時買 floor(16,000 元 / 訊號日收盤價) 股，持有期間不加減碼。16,000 元高於最低手續費 20 元的損益兩平金額 14,035 元，隔日漲停也不會超過 20,000 元上限。"
+  },
+  "costs": {
+    "model": "paper-cost-model-v2",
+    "scenario": "publicTwCostScenarioV2",
+    "commissionRateMillionths": 1425,
+    "minimumCommissionMinor": "2000",
+    "stockSellTaxRateMillionths": 3000,
+    "equityEtfSellTaxRateMillionths": 1000,
+    "instrumentTypes": {
+      "0050": "equity-etf",
+      "0056": "equity-etf",
+      "2317": "stock",
+      "2330": "stock",
+      "2454": "stock"
+    },
+    "slippageBps": 100,
+    "slippageSource": "沿用凍結研究的每次成交 1% 滑價，不放寬。"
+  },
+  "strategyFamily": {
+    "id": "TREND_FILTER_LONG_CASH_V1",
+    "trendRule": "每 decisionEveryBars 筆才決定一次，從每段第一筆開始數。收盤價高於 trendLookbackBars 筆均線就持有，低於就出場，相等就維持原狀。",
+    "volatilityRule": "entryVolatilityFilter 為 true 時，只在近 20 筆日報酬變異數不高於近 120 筆時才進場；出場不看波動，避免多餘的進出。",
+    "shortVolatilityBars": 20,
+    "longVolatilityBars": 120,
+    "whyCostShareShouldFall": [
+      "舊候選最多持有 10 或 20 筆就出場；這裡最快 10 或 20 筆才決定一次，趨勢沒變就一直抱著，同樣的曝險要付的來回次數較少。",
+      "舊候選每次只買 3 股，套用最低手續費 20 元後，0056 一次約 100 元的部位單邊就付約 20%；這裡每次約 16,000 元，手續費回到 0.1425%。",
+      "單次來回成本率（股票約 2.6%，含滑價）沒有變低，降低的是單位持有時間的成本。"
+    ]
+  },
+  "candidates": [
+    {
+      "candidateId": "trend-sma-60-every-10-volfilter-off",
+      "trendLookbackBars": 60,
+      "decisionEveryBars": 10,
+      "entryVolatilityFilter": false
+    },
+    {
+      "candidateId": "trend-sma-60-every-10-volfilter-on",
+      "trendLookbackBars": 60,
+      "decisionEveryBars": 10,
+      "entryVolatilityFilter": true
+    },
+    {
+      "candidateId": "trend-sma-60-every-20-volfilter-off",
+      "trendLookbackBars": 60,
+      "decisionEveryBars": 20,
+      "entryVolatilityFilter": false
+    },
+    {
+      "candidateId": "trend-sma-60-every-20-volfilter-on",
+      "trendLookbackBars": 60,
+      "decisionEveryBars": 20,
+      "entryVolatilityFilter": true
+    },
+    {
+      "candidateId": "trend-sma-120-every-10-volfilter-off",
+      "trendLookbackBars": 120,
+      "decisionEveryBars": 10,
+      "entryVolatilityFilter": false
+    },
+    {
+      "candidateId": "trend-sma-120-every-10-volfilter-on",
+      "trendLookbackBars": 120,
+      "decisionEveryBars": 10,
+      "entryVolatilityFilter": true
+    },
+    {
+      "candidateId": "trend-sma-120-every-20-volfilter-off",
+      "trendLookbackBars": 120,
+      "decisionEveryBars": 20,
+      "entryVolatilityFilter": false
+    },
+    {
+      "candidateId": "trend-sma-120-every-20-volfilter-on",
+      "trendLookbackBars": 120,
+      "decisionEveryBars": 20,
+      "entryVolatilityFilter": true
+    },
+    {
+      "candidateId": "trend-sma-200-every-10-volfilter-off",
+      "trendLookbackBars": 200,
+      "decisionEveryBars": 10,
+      "entryVolatilityFilter": false
+    },
+    {
+      "candidateId": "trend-sma-200-every-10-volfilter-on",
+      "trendLookbackBars": 200,
+      "decisionEveryBars": 10,
+      "entryVolatilityFilter": true
+    },
+    {
+      "candidateId": "trend-sma-200-every-20-volfilter-off",
+      "trendLookbackBars": 200,
+      "decisionEveryBars": 20,
+      "entryVolatilityFilter": false
+    },
+    {
+      "candidateId": "trend-sma-200-every-20-volfilter-on",
+      "trendLookbackBars": 200,
+      "decisionEveryBars": 20,
+      "entryVolatilityFilter": true
+    }
+  ],
+  "benchmark": {
+    "id": "SAME_EXPOSURE_COST_MATCHED_HOLD",
+    "rule": "同一檔、同一段，從第一筆就決定買進並抱到最後一筆，部位大小規則、成交和成本都相同。持有淨損益乘上（候選每日持有市值總和 / 持有每日持有市值總和），無條件往上取整，讓對照的曝險和候選相同。",
+    "excess": "候選淨損益減去同曝險持有淨損益，各檔各段加總。"
+  },
+  "gates": {
+    "all": true,
+    "netPnlMinorGreaterThan": "0",
+    "minimumPositiveSymbols": 3,
+    "minimumCompletedTrades": 20,
+    "excessOverSameExposureHoldMinorGreaterThan": "0"
+  },
+  "ranking": [
+    "excessOverSameExposureHold 較高",
+    "netPnl 較高",
+    "completedTradeCount 較少",
+    "candidateId 字典順序較前"
+  ],
+  "power": {
+    "appliesTo": "過關的候選",
+    "twoSidedAlpha": 0.05,
+    "power": 0.8,
+    "zSum": 2.801585,
+    "requiredTrades": "ceil((zSum * 每筆淨報酬標準差 / 每筆淨報酬平均)^2)，至少 2 筆；用全部來回（含強制出清）的平均和樣本標準差。平均不大於 0 時不可分辨。",
+    "tradingDays": "ceil(requiredTrades / 每個交易日的完成交易數)；頻率只數策略自己完成的交易，分母是各檔驗證列數的平均。",
+    "detectableDifference": "zSum * 標準差 / sqrt(筆數)，單位是每筆淨報酬。另列現行 12 筆門檻時的數字。",
+    "assumption": "假設每筆互相獨立；同時持有多檔時實際上會相關，所以需要的時間是低估。"
+  },
+  "outcomes": {
+    "none": "NO_CANDIDATE",
+    "selected": "CANDIDATE_SELECTED",
+    "rule": "沒有候選過關就輸出 NO_CANDIDATE 並正常結束，不放寬條件。選出候選也不會自動開始前瞻批次。"
+  }
+}

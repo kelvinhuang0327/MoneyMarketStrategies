@@ -45,6 +45,28 @@ stale after more than five weekdays (national holidays are not subtracted).
 | 3 | Data is stale, whether or not it is sufficient |
 | 4 | Compiled report is missing or older than its source; run `npm run build` first |
 
+The `歷史回測` line says whether the strategies now under forward observation made
+or lost money historically after costs. It comes from the selection result below.
+
+## Cost-gated strategy selection
+
+```sh
+npm run paper:select-cost-gated
+```
+
+A new strategy must have made money historically after costs before it enters
+forward observation; the ones already there are unchanged. The rules, the 12
+candidates and the data cutoff are fixed in
+`packages/paper-trading/cost-gated-selection-protocol-v1.json`, committed before
+any candidate ran and pinned by hash; the command takes no options. All of these
+must hold: net P&L above 0, at least 3 symbols positive, at least 20 completed
+trades, and a better net result than holding the same exposure.
+
+The result is `packages/paper-trading/cost-gated-selection-v1.json`.
+`NO_CANDIDATE` is a normal outcome (exit code 0) and never relaxes the rules. A
+selected candidate does not start a forward batch, and passing on already-seen
+history is not evidence that a strategy works.
+
 ## Prediction result inspector
 
 Inspect an already-validated prediction/retraining artifact with the existing

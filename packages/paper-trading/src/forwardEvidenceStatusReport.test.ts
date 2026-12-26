@@ -9,6 +9,7 @@ import {
   runForwardEvidenceAccumulator,
 } from "./forwardEvidenceAccumulator.js";
 import {
+  COST_GATED_RESULT_PATH,
   countWeekdaysAfter,
   MAX_FRESH_WEEKDAY_LAG,
   runPaperStatusCli,
@@ -32,6 +33,7 @@ const FROZEN_FILES = [
   "packages/paper-trading/zscore-risk-normalized-cross-symbol-forward-v1.json",
   "packages/paper-trading/zscore-win-rate-strategy-risk-normalized-v1.json",
   "packages/paper-trading/win-rate-strategy-family-v1.json",
+  COST_GATED_RESULT_PATH,
 ] as const;
 const FIRST_BATCH = `${FORWARD_EVIDENCE_BATCH_DIRECTORY}/2026-10-01-2026-10-02`;
 const TWO_DAYS = ["2026-10-01", "2026-10-02"];
@@ -172,6 +174,7 @@ describe("paper:status", () => {
       "前瞻交易日：0056、2317、2330、2454 各有 36 天",
       "新策略：完成交易 0/12，有交易的標的 0/3，勝率無法計算（還沒有完成交易）；每檔還差 4 個交易日才可能出訊號（需 40 個交易日）",
       "舊策略：完成交易 0/12，有交易的標的 0/3，勝率無法計算（還沒有完成交易）；已暖身完（需 20 個交易日）",
+      "歷史回測（扣成本）：新策略賠 854.16 元（136 筆）、舊策略賠 4079.66 元（135 筆）；再計入最低手續費 20 元：新策略賠 5788.09 元、舊策略賠 8790.54 元",
       "下一步：npm run paper:update-forward-evidence（更新資料，會連網並寫入新批次）",
       "",
     ].join("\n"));
@@ -287,6 +290,37 @@ describe("paper:status", () => {
     const { exitCode, stderr } = await run("--as-of", "2026-10-05");
     expect(exitCode).toBe(1);
     expect(stderr).toMatch(message);
+  });
+
+  it.each([
+    {
+      name: "profit, and a loss once the minimum commission is counted",
+      change: { completedTradeCount: 3, frozenCost: { netPnl: "0.05" }, paperCostModelV2: { netPnl: "-119.95" } },
+      text: "新策略賺 0.05 元（3 筆）、舊策略賠 4079.66 元（135 筆）；再計入最低手續費 20 元：新策略賠 119.95 元、",
+    },
+    {
+      name: "exactly 0",
+      change: { frozenCost: { netPnl: "0.00" } },
+      text: "新策略不賺不賠（136 筆）、",
+    },
+    {
+      name: "no completed trade",
+      change: { completedTradeCount: 0, frozenCost: { netPnl: "0.00" }, paperCostModelV2: { netPnl: "0.00" } },
+      text: "新策略沒有完成交易、舊策略賠 4079.66 元（135 筆）；再計入最低手續費 20 元：舊策略賠",
+    },
+    { name: "another strategy's history", change: { candidateId: "lookback-41" }, error: /does not match the frozen strategy/ },
+    { name: "an unreadable amount", change: { frozenCost: { netPnl: -854.16 } }, error: /two decimals/ },
+    { name: "a missing strategy", change: { key: "other" }, error: /forwardStrategyHistory.frozenChallenger/ },
+  ])("shows the historical result in one line: $name", async ({ change, text, error }) => {
+    await writeEvidence(alignedRows(TWO_DAYS));
+    const path = resolve(root, COST_GATED_RESULT_PATH);
+    const result = JSON.parse(await readFile(path, "utf8")) as { forwardStrategyHistory: { strategies: object[] } };
+    Object.assign(result.forwardStrategyHistory.strategies[0]!, change);
+    await writeFile(path, JSON.stringify(result));
+    const actual = await run("--as-of", "2026-10-05");
+    expect(actual.exitCode).toBe(error === undefined ? 2 : 1);
+    if (error === undefined) expect(actual.text).toContain(`\n歷史回測（扣成本）：${text}`);
+    else expect(actual.stderr).toMatch(error);
   });
 
   it.each([
