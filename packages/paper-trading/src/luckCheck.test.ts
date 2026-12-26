@@ -11,11 +11,13 @@ import {
   selectCostGatedCandidate,
   type CostGatedProtocol,
 } from "./costGatedSelection.js";
+import { LUCK_CHECK_RESULT_PATH } from "./forwardEvidenceStatusReport.js";
 import { LUCK_CHECK_PROTOCOL_SHA256 } from "./forwardStrategyAdmission.js";
 import { parseHistoricalCsv } from "./historicalBaseline.js";
 import {
   analyseLuck,
   assertReconciled,
+  buildLuckCheckResult,
   combineSeries,
   dailyExcess,
   readAcceptedCalibration,
@@ -210,4 +212,22 @@ describe("calibration", () => {
     await writeFile(target, JSON.stringify({ ...readRepoJson(LUCK_CHECK_CALIBRATION_PATH), ...change }));
     await expect(readAcceptedCalibration(root)).rejects.toThrow(/校正不合格/);
   });
+});
+
+describe("checked-in result", () => {
+  it("is reproduced byte for byte, twice, and adds up to the selection result", async () => {
+    const contents = await buildLuckCheckResult(process.cwd());
+    expect(contents).toBe(readRepo(LUCK_CHECK_RESULT_PATH).toString("utf8"));
+    expect(await buildLuckCheckResult(process.cwd())).toBe(contents);
+    // The amounts published in cost-gated-selection-v1.json; the builder checks all 12 candidates the same way.
+    expect(JSON.parse(contents)).toMatchObject({
+      candidateId: "trend-sma-60-every-20-volfilter-on",
+      historicalDataEnd: "2026-08-11",
+      test: { excess: "908.04", endDate: "2026-08-11" },
+      excessBySymbol: [
+        { symbol: "0050", excess: "-2249.18" }, { symbol: "0056", excess: "-483.72" },
+        { symbol: "2317", excess: "4134.74" }, { symbol: "2330", excess: "-493.80" },
+      ],
+    });
+  }, 120_000);
 });

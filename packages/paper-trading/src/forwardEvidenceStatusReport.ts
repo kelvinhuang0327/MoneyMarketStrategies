@@ -166,16 +166,17 @@ export function luckCheckConclusions({ candidateCount, test, requiredDays }: Luc
   const { status, excess, pValue, alpha } = test;
   const days = requiredDays.thisCandidateOnly;
   const gain = excess.startsWith("-") ? `少賺 ${excess.slice(1)} 元` : `多賺 ${excess} 元`;
+  const years = days === null ? "" : days < 2_500 ? (days / 250).toFixed(1) : Math.round(days / 250).toLocaleString("en-US");
   const chance = pValue === null
     ? ""
-    : `：比同曝險持有${gain}，${candidateCount} 個候選都沒有優勢時，挑最好的那個也有 ${(pValue * 100).toFixed(1)}% 的機會做到（${alpha * 100}% 以下才算過關）`;
+    : `：比同曝險持有${gain}，${candidateCount} 個候選都沒有優勢時，挑最好的那個${status === "PASSED" ? "只" : "也"}有 ${(pValue * 100).toFixed(1)}% 的機會做到（${alpha * 100}% 以下才算過關）`;
   return Object.freeze([
     status === "PASSED"
       ? `分得出不是運氣${chance}。`
       : status === "NOT_EVALUABLE" ? "無法判斷是不是運氣：天數太少。" : `分不出是不是運氣${chance}。`,
     days === null
       ? "需要多少天：看不到優勢，無法估計。"
-      : `需要多少天：照目前的優勢大小，只看這一個候選也要約 ${days.toLocaleString("en-US")} 個交易日（約 ${Math.round(days / 250)} 年）才有八成機會分辨出來。`,
+      : `需要多少天：照目前的優勢大小，只看這一個候選也要約 ${days.toLocaleString("en-US")} 個交易日（約 ${years} 年）才有八成機會分辨出來。`,
     status === "PASSED" ? "建議：可以排進前瞻觀察。" : "建議：不進前瞻觀察。",
   ]);
 }
@@ -413,7 +414,7 @@ function historyText(strategies: readonly StrategyReport[]): string {
     + (repriced.length === 0 ? "" : `；再計入最低手續費 20 元：${repriced.join("、")}`);
 }
 
-/** "新策略、舊策略：檢定前就開始，歷史上賠錢", grouping strategies that share a description. */
+/** "新策略、舊策略是檢定前就開始，歷史上賠錢", grouping strategies that share a description. */
 function admissionText(strategies: readonly StrategyReport[]): string {
   const groups = new Map<string, string[]>();
   for (const { label, history, startedBeforeLuckCheck } of strategies) {
