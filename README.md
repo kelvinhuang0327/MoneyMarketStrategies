@@ -43,6 +43,7 @@ stale after more than five weekdays (national holidays are not subtracted).
 | 1 | Evidence could not be read, or an argument is invalid |
 | 2 | Evidence is fresh but insufficient |
 | 3 | Data is stale, whether or not it is sufficient |
+| 4 | Compiled report is missing or older than its source; run `npm run build` first |
 
 ## Prediction result inspector
 
