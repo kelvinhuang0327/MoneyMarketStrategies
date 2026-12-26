@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   auditSymbols,
+  buildCostGatedSelectionResult,
   buildSegments,
   comparableCloses,
   COST_GATED_PROTOCOL_PATH,
@@ -21,6 +22,7 @@ import {
   type GateInput,
   type PriceBar,
 } from "./costGatedSelection.js";
+import { COST_GATED_RESULT_PATH } from "./forwardEvidenceStatusReport.js";
 import { parseHistoricalCsv } from "./historicalBaseline.js";
 import { paperFillCostsV2, publicTwCostScenarioV2 } from "./paperCostModelV2.js";
 import { ZSCORE_RISK_NORMALIZED_SELECTION_ARTIFACT_PATH } from "./zscoreWinRateSelector.js";
@@ -301,4 +303,15 @@ describe("selection outcome", () => {
     const result = runSmall((index) => (index < 60 ? 100 : 50));
     expect(result).toMatchObject({ includedSymbols: [], candidateDiagnostics: [], selectionStatus: "NO_CANDIDATE" });
   });
+});
+
+describe("checked-in result", () => {
+  it("is reproduced byte for byte from the registered protocol", async () => {
+    const contents = await buildCostGatedSelectionResult();
+    expect(contents).toBe(readRepo(COST_GATED_RESULT_PATH).toString("utf8"));
+    expect(JSON.parse(contents)).toMatchObject({
+      candidateCount: 12,
+      frozenCandidateGateCheck: { candidateCount: 24, passedWithFrozenCost: 0, passedWithPaperCostModelV2: 0 },
+    });
+  }, 600_000);
 });

@@ -1,0 +1,1797 @@
+{
+  "schemaVersion": 1,
+  "artifactId": "cost-gated-selection-v1",
+  "classification": "RETROSPECTIVE_SELECTION_NOT_INVESTMENT_ADVICE",
+  "protocolPath": "packages/paper-trading/cost-gated-selection-protocol-v1.json",
+  "protocolSha256": "8e31e550923f566367244105ed97e2d686cedc8de3e82d39217aaf3f4477511d",
+  "historicalInputSha256": "ba4ee5760e1f12e2c0eb67eaee66adf773374d8f4e37f629416098316bc091d7",
+  "historicalDataEnd": "2026-08-11",
+  "candidateCount": 12,
+  "symbolAudit": [
+    {
+      "symbol": "0050",
+      "rowCount": 1599,
+      "missingDates": [
+        "2025-06-11",
+        "2025-06-12",
+        "2025-06-13",
+        "2025-06-16",
+        "2025-06-17"
+      ],
+      "unhandledJumps": [],
+      "exclusionReasons": []
+    },
+    {
+      "symbol": "0056",
+      "rowCount": 1604,
+      "missingDates": [],
+      "unhandledJumps": [],
+      "exclusionReasons": []
+    },
+    {
+      "symbol": "2317",
+      "rowCount": 1603,
+      "missingDates": [
+        "2025-07-30"
+      ],
+      "unhandledJumps": [],
+      "exclusionReasons": []
+    },
+    {
+      "symbol": "2330",
+      "rowCount": 1604,
+      "missingDates": [],
+      "unhandledJumps": [],
+      "exclusionReasons": []
+    },
+    {
+      "symbol": "2454",
+      "rowCount": 1604,
+      "missingDates": [],
+      "unhandledJumps": [
+        {
+          "date": "2022-06-23",
+          "previousCloseMinor": "80700",
+          "closeMinor": "68900"
+        },
+        {
+          "date": "2023-06-20",
+          "previousCloseMinor": "78500",
+          "closeMinor": "69100"
+        }
+      ],
+      "exclusionReasons": [
+        "UNHANDLED_CORPORATE_ACTION_JUMP"
+      ]
+    }
+  ],
+  "includedSymbols": [
+    "0050",
+    "0056",
+    "2317",
+    "2330"
+  ],
+  "walkForward": [
+    {
+      "symbol": "0050",
+      "segments": [
+        {
+          "foldId": "fold-1",
+          "startDate": "2021-08-24",
+          "endDate": "2023-04-19",
+          "rowCount": 400,
+          "fullHoldNetPnl": "-2367.26"
+        },
+        {
+          "foldId": "fold-2",
+          "startDate": "2023-04-20",
+          "endDate": "2024-12-06",
+          "rowCount": 400,
+          "fullHoldNetPnl": "9829.00"
+        },
+        {
+          "foldId": "fold-3",
+          "startDate": "2024-12-09",
+          "endDate": "2025-06-10",
+          "rowCount": 119,
+          "fullHoldNetPnl": "-853.99"
+        },
+        {
+          "foldId": "fold-3",
+          "startDate": "2025-06-18",
+          "endDate": "2026-08-11",
+          "rowCount": 281,
+          "fullHoldNetPnl": "18697.92"
+        }
+      ]
+    },
+    {
+      "symbol": "0056",
+      "segments": [
+        {
+          "foldId": "fold-1",
+          "startDate": "2021-08-26",
+          "endDate": "2023-04-24",
+          "rowCount": 401,
+          "fullHoldNetPnl": "-2705.48"
+        },
+        {
+          "foldId": "fold-2",
+          "startDate": "2023-04-25",
+          "endDate": "2024-12-12",
+          "rowCount": 401,
+          "fullHoldNetPnl": "4822.00"
+        },
+        {
+          "foldId": "fold-3",
+          "startDate": "2024-12-13",
+          "endDate": "2026-08-11",
+          "rowCount": 401,
+          "fullHoldNetPnl": "6356.38"
+        }
+      ]
+    },
+    {
+      "symbol": "2317",
+      "segments": [
+        {
+          "foldId": "fold-1",
+          "startDate": "2021-08-25",
+          "endDate": "2023-04-21",
+          "rowCount": 401,
+          "fullHoldNetPnl": "-917.14"
+        },
+        {
+          "foldId": "fold-2",
+          "startDate": "2023-04-24",
+          "endDate": "2024-12-11",
+          "rowCount": 401,
+          "fullHoldNetPnl": "12642.32"
+        },
+        {
+          "foldId": "fold-3",
+          "startDate": "2024-12-12",
+          "endDate": "2026-08-11",
+          "rowCount": 401,
+          "fullHoldNetPnl": "5927.00"
+        }
+      ]
+    },
+    {
+      "symbol": "2330",
+      "segments": [
+        {
+          "foldId": "fold-1",
+          "startDate": "2021-08-26",
+          "endDate": "2023-04-24",
+          "rowCount": 401,
+          "fullHoldNetPnl": "-2762.56"
+        },
+        {
+          "foldId": "fold-2",
+          "startDate": "2023-04-25",
+          "endDate": "2024-12-12",
+          "rowCount": 401,
+          "fullHoldNetPnl": "17523.36"
+        },
+        {
+          "foldId": "fold-3",
+          "startDate": "2024-12-13",
+          "endDate": "2026-08-11",
+          "rowCount": 401,
+          "fullHoldNetPnl": "18946.00"
+        }
+      ]
+    }
+  ],
+  "candidateDiagnostics": [
+    {
+      "candidateId": "trend-sma-60-every-10-volfilter-off",
+      "trendLookbackBars": 60,
+      "decisionEveryBars": 10,
+      "entryVolatilityFilter": false,
+      "aggregate": {
+        "netPnl": "43605.34",
+        "sameExposureHoldNetPnl": "59295.16",
+        "excessOverSameExposureHold": "-15689.82",
+        "completedTradeCount": 44,
+        "forcedLiquidationCount": 6,
+        "heldBars": 2970,
+        "fees": "4185.00",
+        "slippage": "16617.45",
+        "costBpsPerExposureDay": 3.77,
+        "riskRejections": 0
+      },
+      "perSymbol": [
+        {
+          "symbol": "0050",
+          "netPnl": "13315.49",
+          "sameExposureHoldNetPnl": "19148.84",
+          "excessOverSameExposureHold": "-5833.35",
+          "completedTradeCount": 9,
+          "forcedLiquidationCount": 3,
+          "heldBars": 813,
+          "fees": "795.00",
+          "slippage": "4016.91",
+          "costBpsPerExposureDay": 3.22,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-1175.47",
+            "4829.30",
+            "9661.66"
+          ]
+        },
+        {
+          "symbol": "0056",
+          "netPnl": "253.13",
+          "sameExposureHoldNetPnl": "6128.11",
+          "excessOverSameExposureHold": "-5874.98",
+          "completedTradeCount": 11,
+          "forcedLiquidationCount": 1,
+          "heldBars": 749,
+          "fees": "770.00",
+          "slippage": "3939.76",
+          "costBpsPerExposureDay": 3.65,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "80.76",
+            "1490.82",
+            "-1318.45"
+          ]
+        },
+        {
+          "symbol": "2317",
+          "netPnl": "9240.88",
+          "sameExposureHoldNetPnl": "10401.17",
+          "excessOverSameExposureHold": "-1160.29",
+          "completedTradeCount": 15,
+          "forcedLiquidationCount": 1,
+          "heldBars": 549,
+          "fees": "1579.00",
+          "slippage": "5265.62",
+          "costBpsPerExposureDay": 6.36,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-4996.52",
+            "8835.86",
+            "5401.54"
+          ]
+        },
+        {
+          "symbol": "2330",
+          "netPnl": "20795.84",
+          "sameExposureHoldNetPnl": "23617.04",
+          "excessOverSameExposureHold": "-2821.20",
+          "completedTradeCount": 9,
+          "forcedLiquidationCount": 1,
+          "heldBars": 859,
+          "fees": "1041.00",
+          "slippage": "3395.16",
+          "costBpsPerExposureDay": 2.68,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-2368.38",
+            "10733.02",
+            "12431.20"
+          ]
+        }
+      ],
+      "gates": {
+        "netPnlPositive": true,
+        "enoughPositiveSymbols": true,
+        "enoughCompletedTrades": true,
+        "beatsSameExposureHold": false,
+        "passed": false
+      },
+      "power": null
+    },
+    {
+      "candidateId": "trend-sma-60-every-10-volfilter-on",
+      "trendLookbackBars": 60,
+      "decisionEveryBars": 10,
+      "entryVolatilityFilter": true,
+      "aggregate": {
+        "netPnl": "37954.70",
+        "sameExposureHoldNetPnl": "51239.49",
+        "excessOverSameExposureHold": "-13284.79",
+        "completedTradeCount": 36,
+        "forcedLiquidationCount": 6,
+        "heldBars": 2570,
+        "fees": "3471.00",
+        "slippage": "13976.38",
+        "costBpsPerExposureDay": 3.64,
+        "riskRejections": 0
+      },
+      "perSymbol": [
+        {
+          "symbol": "0050",
+          "netPnl": "9720.51",
+          "sameExposureHoldNetPnl": "15693.05",
+          "excessOverSameExposureHold": "-5972.54",
+          "completedTradeCount": 8,
+          "forcedLiquidationCount": 3,
+          "heldBars": 713,
+          "fees": "724.00",
+          "slippage": "3661.14",
+          "costBpsPerExposureDay": 3.38,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-1767.38",
+            "5514.44",
+            "5973.45"
+          ]
+        },
+        {
+          "symbol": "0056",
+          "netPnl": "-3597.04",
+          "sameExposureHoldNetPnl": "4601.02",
+          "excessOverSameExposureHold": "-8198.06",
+          "completedTradeCount": 10,
+          "forcedLiquidationCount": 1,
+          "heldBars": 659,
+          "fees": "695.00",
+          "slippage": "3578.97",
+          "costBpsPerExposureDay": 3.8,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "80.76",
+            "1289.12",
+            "-4966.92"
+          ]
+        },
+        {
+          "symbol": "2317",
+          "netPnl": "13034.77",
+          "sameExposureHoldNetPnl": "8411.05",
+          "excessOverSameExposureHold": "4623.72",
+          "completedTradeCount": 9,
+          "forcedLiquidationCount": 1,
+          "heldBars": 429,
+          "fees": "1022.00",
+          "slippage": "3374.23",
+          "costBpsPerExposureDay": 5.04,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-4142.02",
+            "10252.94",
+            "6923.85"
+          ]
+        },
+        {
+          "symbol": "2330",
+          "netPnl": "18796.46",
+          "sameExposureHoldNetPnl": "22534.37",
+          "excessOverSameExposureHold": "-3737.91",
+          "completedTradeCount": 9,
+          "forcedLiquidationCount": 1,
+          "heldBars": 769,
+          "fees": "1030.00",
+          "slippage": "3362.04",
+          "costBpsPerExposureDay": 2.92,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-2157.36",
+            "10733.02",
+            "10220.80"
+          ]
+        }
+      ],
+      "gates": {
+        "netPnlPositive": true,
+        "enoughPositiveSymbols": true,
+        "enoughCompletedTrades": true,
+        "beatsSameExposureHold": false,
+        "passed": false
+      },
+      "power": null
+    },
+    {
+      "candidateId": "trend-sma-60-every-20-volfilter-off",
+      "trendLookbackBars": 60,
+      "decisionEveryBars": 20,
+      "entryVolatilityFilter": false,
+      "aggregate": {
+        "netPnl": "66173.16",
+        "sameExposureHoldNetPnl": "69017.67",
+        "excessOverSameExposureHold": "-2844.51",
+        "completedTradeCount": 26,
+        "forcedLiquidationCount": 11,
+        "heldBars": 3085,
+        "fees": "3204.00",
+        "slippage": "12644.79",
+        "costBpsPerExposureDay": 2.63,
+        "riskRejections": 0
+      },
+      "perSymbol": [
+        {
+          "symbol": "0050",
+          "netPnl": "21984.18",
+          "sameExposureHoldNetPnl": "23573.26",
+          "excessOverSameExposureHold": "-1589.08",
+          "completedTradeCount": 5,
+          "forcedLiquidationCount": 4,
+          "heldBars": 832,
+          "fees": "622.00",
+          "slippage": "3131.87",
+          "costBpsPerExposureDay": 2.27,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-1375.64",
+            "5896.22",
+            "17463.60"
+          ]
+        },
+        {
+          "symbol": "0056",
+          "netPnl": "5820.07",
+          "sameExposureHoldNetPnl": "6770.88",
+          "excessOverSameExposureHold": "-950.81",
+          "completedTradeCount": 7,
+          "forcedLiquidationCount": 2,
+          "heldBars": 798,
+          "fees": "587.00",
+          "slippage": "2996.83",
+          "costBpsPerExposureDay": 2.57,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-672.11",
+            "1194.93",
+            "5297.25"
+          ]
+        },
+        {
+          "symbol": "2317",
+          "netPnl": "9901.28",
+          "sameExposureHoldNetPnl": "9654.19",
+          "excessOverSameExposureHold": "247.09",
+          "completedTradeCount": 9,
+          "forcedLiquidationCount": 2,
+          "heldBars": 538,
+          "fees": "1101.00",
+          "slippage": "3653.72",
+          "costBpsPerExposureDay": 4.5,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-4225.44",
+            "7992.15",
+            "6134.57"
+          ]
+        },
+        {
+          "symbol": "2330",
+          "netPnl": "28467.63",
+          "sameExposureHoldNetPnl": "29019.34",
+          "excessOverSameExposureHold": "-551.71",
+          "completedTradeCount": 5,
+          "forcedLiquidationCount": 3,
+          "heldBars": 917,
+          "fees": "894.00",
+          "slippage": "2862.37",
+          "costBpsPerExposureDay": 1.94,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-1429.90",
+            "10243.68",
+            "19653.85"
+          ]
+        }
+      ],
+      "gates": {
+        "netPnlPositive": true,
+        "enoughPositiveSymbols": true,
+        "enoughCompletedTrades": true,
+        "beatsSameExposureHold": false,
+        "passed": false
+      },
+      "power": null
+    },
+    {
+      "candidateId": "trend-sma-60-every-20-volfilter-on",
+      "trendLookbackBars": 60,
+      "decisionEveryBars": 20,
+      "entryVolatilityFilter": true,
+      "aggregate": {
+        "netPnl": "67525.76",
+        "sameExposureHoldNetPnl": "66617.72",
+        "excessOverSameExposureHold": "908.04",
+        "completedTradeCount": 24,
+        "forcedLiquidationCount": 11,
+        "heldBars": 2905,
+        "fees": "3015.00",
+        "slippage": "12002.48",
+        "costBpsPerExposureDay": 2.62,
+        "riskRejections": 0
+      },
+      "perSymbol": [
+        {
+          "symbol": "0050",
+          "netPnl": "20544.82",
+          "sameExposureHoldNetPnl": "22794.00",
+          "excessOverSameExposureHold": "-2249.18",
+          "completedTradeCount": 5,
+          "forcedLiquidationCount": 4,
+          "heldBars": 772,
+          "fees": "617.00",
+          "slippage": "3112.08",
+          "costBpsPerExposureDay": 2.43,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-1967.55",
+            "5048.77",
+            "17463.60"
+          ]
+        },
+        {
+          "symbol": "0056",
+          "netPnl": "5987.25",
+          "sameExposureHoldNetPnl": "6470.97",
+          "excessOverSameExposureHold": "-483.72",
+          "completedTradeCount": 7,
+          "forcedLiquidationCount": 2,
+          "heldBars": 778,
+          "fees": "586.00",
+          "slippage": "2999.59",
+          "costBpsPerExposureDay": 2.63,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-672.11",
+            "1194.93",
+            "5464.43"
+          ]
+        },
+        {
+          "symbol": "2317",
+          "netPnl": "12308.58",
+          "sameExposureHoldNetPnl": "8173.84",
+          "excessOverSameExposureHold": "4134.74",
+          "completedTradeCount": 7,
+          "forcedLiquidationCount": 2,
+          "heldBars": 458,
+          "fees": "919.00",
+          "slippage": "3030.42",
+          "costBpsPerExposureDay": 4.26,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-4225.44",
+            "9388.13",
+            "7145.89"
+          ]
+        },
+        {
+          "symbol": "2330",
+          "netPnl": "28685.11",
+          "sameExposureHoldNetPnl": "29178.91",
+          "excessOverSameExposureHold": "-493.80",
+          "completedTradeCount": 5,
+          "forcedLiquidationCount": 3,
+          "heldBars": 897,
+          "fees": "893.00",
+          "slippage": "2860.39",
+          "costBpsPerExposureDay": 1.97,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-1212.42",
+            "10243.68",
+            "19653.85"
+          ]
+        }
+      ],
+      "gates": {
+        "netPnlPositive": true,
+        "enoughPositiveSymbols": true,
+        "enoughCompletedTrades": true,
+        "beatsSameExposureHold": true,
+        "passed": true
+      },
+      "power": {
+        "status": "ESTIMATED",
+        "meanNetReturnPerTrade": 0.11976577311345424,
+        "standardDeviationPerTrade": 0.35646918677623857,
+        "completedTradesPerTradingDay": 0.019962570180910792,
+        "enoughToDistinguish": {
+          "completedTrades": 70,
+          "estimatedTradingDays": 3507,
+          "detectableNetReturnPerTradeDifference": 0.11936493856072065
+        },
+        "atCurrentForwardThreshold": {
+          "completedTrades": 12,
+          "estimatedTradingDays": 602,
+          "detectableNetReturnPerTradeDifference": 0.2882937158281931
+        }
+      }
+    },
+    {
+      "candidateId": "trend-sma-120-every-10-volfilter-off",
+      "trendLookbackBars": 120,
+      "decisionEveryBars": 10,
+      "entryVolatilityFilter": false,
+      "aggregate": {
+        "netPnl": "63767.24",
+        "sameExposureHoldNetPnl": "72672.69",
+        "excessOverSameExposureHold": "-8905.45",
+        "completedTradeCount": 27,
+        "forcedLiquidationCount": 11,
+        "heldBars": 3067,
+        "fees": "3320.00",
+        "slippage": "12903.45",
+        "costBpsPerExposureDay": 2.69,
+        "riskRejections": 0
+      },
+      "perSymbol": [
+        {
+          "symbol": "0050",
+          "netPnl": "18787.48",
+          "sameExposureHoldNetPnl": "25265.29",
+          "excessOverSameExposureHold": "-6477.81",
+          "completedTradeCount": 7,
+          "forcedLiquidationCount": 3,
+          "heldBars": 885,
+          "fees": "682.00",
+          "slippage": "3426.42",
+          "costBpsPerExposureDay": 2.35,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-2844.67",
+            "4315.96",
+            "17316.19"
+          ]
+        },
+        {
+          "symbol": "0056",
+          "netPnl": "7368.13",
+          "sameExposureHoldNetPnl": "6289.20",
+          "excessOverSameExposureHold": "1078.93",
+          "completedTradeCount": 5,
+          "forcedLiquidationCount": 2,
+          "heldBars": 678,
+          "fees": "469.00",
+          "slippage": "2372.16",
+          "costBpsPerExposureDay": 2.38,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-741.58",
+            "3995.25",
+            "4114.46"
+          ]
+        },
+        {
+          "symbol": "2317",
+          "netPnl": "9512.23",
+          "sameExposureHoldNetPnl": "12051.26",
+          "excessOverSameExposureHold": "-2539.03",
+          "completedTradeCount": 9,
+          "forcedLiquidationCount": 3,
+          "heldBars": 627,
+          "fees": "1187.00",
+          "slippage": "3943.77",
+          "costBpsPerExposureDay": 4.18,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-4677.66",
+            "9940.12",
+            "4249.77"
+          ]
+        },
+        {
+          "symbol": "2330",
+          "netPnl": "28099.40",
+          "sameExposureHoldNetPnl": "29066.94",
+          "excessOverSameExposureHold": "-967.54",
+          "completedTradeCount": 6,
+          "forcedLiquidationCount": 3,
+          "heldBars": 877,
+          "fees": "982.00",
+          "slippage": "3161.10",
+          "costBpsPerExposureDay": 2.21,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-2734.04",
+            "12733.44",
+            "18100.00"
+          ]
+        }
+      ],
+      "gates": {
+        "netPnlPositive": true,
+        "enoughPositiveSymbols": true,
+        "enoughCompletedTrades": true,
+        "beatsSameExposureHold": false,
+        "passed": false
+      },
+      "power": null
+    },
+    {
+      "candidateId": "trend-sma-120-every-10-volfilter-on",
+      "trendLookbackBars": 120,
+      "decisionEveryBars": 10,
+      "entryVolatilityFilter": true,
+      "aggregate": {
+        "netPnl": "62433.05",
+        "sameExposureHoldNetPnl": "70611.77",
+        "excessOverSameExposureHold": "-8178.72",
+        "completedTradeCount": 24,
+        "forcedLiquidationCount": 11,
+        "heldBars": 2867,
+        "fees": "3071.00",
+        "slippage": "11949.13",
+        "costBpsPerExposureDay": 2.64,
+        "riskRejections": 0
+      },
+      "perSymbol": [
+        {
+          "symbol": "0050",
+          "netPnl": "19538.70",
+          "sameExposureHoldNetPnl": "24866.11",
+          "excessOverSameExposureHold": "-5327.41",
+          "completedTradeCount": 6,
+          "forcedLiquidationCount": 3,
+          "heldBars": 855,
+          "fees": "619.00",
+          "slippage": "3113.45",
+          "costBpsPerExposureDay": 2.2,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-2791.77",
+            "5014.28",
+            "17316.19"
+          ]
+        },
+        {
+          "symbol": "0056",
+          "netPnl": "2784.81",
+          "sameExposureHoldNetPnl": "4980.44",
+          "excessOverSameExposureHold": "-2195.63",
+          "completedTradeCount": 5,
+          "forcedLiquidationCount": 2,
+          "heldBars": 608,
+          "fees": "457.00",
+          "slippage": "2331.22",
+          "costBpsPerExposureDay": 2.65,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-741.58",
+            "3995.25",
+            "-468.86"
+          ]
+        },
+        {
+          "symbol": "2317",
+          "netPnl": "11897.70",
+          "sameExposureHoldNetPnl": "11382.45",
+          "excessOverSameExposureHold": "515.25",
+          "completedTradeCount": 7,
+          "forcedLiquidationCount": 3,
+          "heldBars": 567,
+          "fees": "1014.00",
+          "slippage": "3344.30",
+          "costBpsPerExposureDay": 3.85,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-3823.16",
+            "9940.12",
+            "5780.74"
+          ]
+        },
+        {
+          "symbol": "2330",
+          "netPnl": "28211.84",
+          "sameExposureHoldNetPnl": "29382.77",
+          "excessOverSameExposureHold": "-1170.93",
+          "completedTradeCount": 6,
+          "forcedLiquidationCount": 3,
+          "heldBars": 837,
+          "fees": "981.00",
+          "slippage": "3160.16",
+          "costBpsPerExposureDay": 2.29,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-2621.60",
+            "12733.44",
+            "18100.00"
+          ]
+        }
+      ],
+      "gates": {
+        "netPnlPositive": true,
+        "enoughPositiveSymbols": true,
+        "enoughCompletedTrades": true,
+        "beatsSameExposureHold": false,
+        "passed": false
+      },
+      "power": null
+    },
+    {
+      "candidateId": "trend-sma-120-every-20-volfilter-off",
+      "trendLookbackBars": 120,
+      "decisionEveryBars": 20,
+      "entryVolatilityFilter": false,
+      "aggregate": {
+        "netPnl": "76178.59",
+        "sameExposureHoldNetPnl": "73504.98",
+        "excessOverSameExposureHold": "2673.61",
+        "completedTradeCount": 15,
+        "forcedLiquidationCount": 11,
+        "heldBars": 3087,
+        "fees": "2400.00",
+        "slippage": "9172.91",
+        "costBpsPerExposureDay": 1.86,
+        "riskRejections": 0
+      },
+      "perSymbol": [
+        {
+          "symbol": "0050",
+          "netPnl": "22667.34",
+          "sameExposureHoldNetPnl": "25861.50",
+          "excessOverSameExposureHold": "-3194.16",
+          "completedTradeCount": 4,
+          "forcedLiquidationCount": 3,
+          "heldBars": 895,
+          "fees": "497.00",
+          "slippage": "2494.06",
+          "costBpsPerExposureDay": 1.67,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-1281.55",
+            "6632.70",
+            "17316.19"
+          ]
+        },
+        {
+          "symbol": "0056",
+          "netPnl": "11808.90",
+          "sameExposureHoldNetPnl": "7428.60",
+          "excessOverSameExposureHold": "4380.30",
+          "completedTradeCount": 2,
+          "forcedLiquidationCount": 2,
+          "heldBars": 698,
+          "fees": "287.00",
+          "slippage": "1434.20",
+          "costBpsPerExposureDay": 1.29,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-1099.85",
+            "5849.25",
+            "7059.50"
+          ]
+        },
+        {
+          "symbol": "2317",
+          "netPnl": "10611.56",
+          "sameExposureHoldNetPnl": "11274.53",
+          "excessOverSameExposureHold": "-662.97",
+          "completedTradeCount": 6,
+          "forcedLiquidationCount": 3,
+          "heldBars": 597,
+          "fees": "905.00",
+          "slippage": "3007.44",
+          "costBpsPerExposureDay": 3.33,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-3858.98",
+            "9308.66",
+            "5161.88"
+          ]
+        },
+        {
+          "symbol": "2330",
+          "netPnl": "31090.79",
+          "sameExposureHoldNetPnl": "28940.35",
+          "excessOverSameExposureHold": "2150.44",
+          "completedTradeCount": 3,
+          "forcedLiquidationCount": 3,
+          "heldBars": 897,
+          "fees": "711.00",
+          "slippage": "2237.21",
+          "costBpsPerExposureDay": 1.55,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-41.80",
+            "13520.64",
+            "17611.95"
+          ]
+        }
+      ],
+      "gates": {
+        "netPnlPositive": true,
+        "enoughPositiveSymbols": true,
+        "enoughCompletedTrades": false,
+        "beatsSameExposureHold": true,
+        "passed": false
+      },
+      "power": null
+    },
+    {
+      "candidateId": "trend-sma-120-every-20-volfilter-on",
+      "trendLookbackBars": 120,
+      "decisionEveryBars": 20,
+      "entryVolatilityFilter": true,
+      "aggregate": {
+        "netPnl": "77062.41",
+        "sameExposureHoldNetPnl": "73101.24",
+        "excessOverSameExposureHold": "3961.17",
+        "completedTradeCount": 15,
+        "forcedLiquidationCount": 11,
+        "heldBars": 3027,
+        "fees": "2404.00",
+        "slippage": "9179.59",
+        "costBpsPerExposureDay": 1.9,
+        "riskRejections": 0
+      },
+      "perSymbol": [
+        {
+          "symbol": "0050",
+          "netPnl": "22667.34",
+          "sameExposureHoldNetPnl": "25861.50",
+          "excessOverSameExposureHold": "-3194.16",
+          "completedTradeCount": 4,
+          "forcedLiquidationCount": 3,
+          "heldBars": 895,
+          "fees": "497.00",
+          "slippage": "2494.06",
+          "costBpsPerExposureDay": 1.67,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-1281.55",
+            "6632.70",
+            "17316.19"
+          ]
+        },
+        {
+          "symbol": "0056",
+          "netPnl": "11808.90",
+          "sameExposureHoldNetPnl": "7428.60",
+          "excessOverSameExposureHold": "4380.30",
+          "completedTradeCount": 2,
+          "forcedLiquidationCount": 2,
+          "heldBars": 698,
+          "fees": "287.00",
+          "slippage": "1434.20",
+          "costBpsPerExposureDay": 1.29,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-1099.85",
+            "5849.25",
+            "7059.50"
+          ]
+        },
+        {
+          "symbol": "2317",
+          "netPnl": "11277.90",
+          "sameExposureHoldNetPnl": "10711.23",
+          "excessOverSameExposureHold": "566.67",
+          "completedTradeCount": 6,
+          "forcedLiquidationCount": 3,
+          "heldBars": 557,
+          "fees": "910.00",
+          "slippage": "3016.10",
+          "costBpsPerExposureDay": 3.53,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-3858.98",
+            "9308.66",
+            "5828.22"
+          ]
+        },
+        {
+          "symbol": "2330",
+          "netPnl": "31308.27",
+          "sameExposureHoldNetPnl": "29099.91",
+          "excessOverSameExposureHold": "2208.36",
+          "completedTradeCount": 3,
+          "forcedLiquidationCount": 3,
+          "heldBars": 877,
+          "fees": "710.00",
+          "slippage": "2235.23",
+          "costBpsPerExposureDay": 1.57,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "175.68",
+            "13520.64",
+            "17611.95"
+          ]
+        }
+      ],
+      "gates": {
+        "netPnlPositive": true,
+        "enoughPositiveSymbols": true,
+        "enoughCompletedTrades": false,
+        "beatsSameExposureHold": true,
+        "passed": false
+      },
+      "power": null
+    },
+    {
+      "candidateId": "trend-sma-200-every-10-volfilter-off",
+      "trendLookbackBars": 200,
+      "decisionEveryBars": 10,
+      "entryVolatilityFilter": false,
+      "aggregate": {
+        "netPnl": "65292.22",
+        "sameExposureHoldNetPnl": "78535.41",
+        "excessOverSameExposureHold": "-13243.19",
+        "completedTradeCount": 21,
+        "forcedLiquidationCount": 10,
+        "heldBars": 3068,
+        "fees": "2774.00",
+        "slippage": "10692.01",
+        "costBpsPerExposureDay": 2.15,
+        "riskRejections": 0
+      },
+      "perSymbol": [
+        {
+          "symbol": "0050",
+          "netPnl": "23845.77",
+          "sameExposureHoldNetPnl": "26167.64",
+          "excessOverSameExposureHold": "-2321.87",
+          "completedTradeCount": 3,
+          "forcedLiquidationCount": 3,
+          "heldBars": 905,
+          "fees": "439.00",
+          "slippage": "2185.28",
+          "costBpsPerExposureDay": 1.44,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-1216.18",
+            "7745.76",
+            "17316.19"
+          ]
+        },
+        {
+          "symbol": "0056",
+          "netPnl": "8326.66",
+          "sameExposureHoldNetPnl": "7321.56",
+          "excessOverSameExposureHold": "1005.10",
+          "completedTradeCount": 5,
+          "forcedLiquidationCount": 2,
+          "heldBars": 648,
+          "fees": "465.00",
+          "slippage": "2376.52",
+          "costBpsPerExposureDay": 2.27,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-1924.41",
+            "4364.10",
+            "5886.97"
+          ]
+        },
+        {
+          "symbol": "2317",
+          "netPnl": "4485.34",
+          "sameExposureHoldNetPnl": "13301.15",
+          "excessOverSameExposureHold": "-8815.81",
+          "completedTradeCount": 9,
+          "forcedLiquidationCount": 2,
+          "heldBars": 618,
+          "fees": "1075.00",
+          "slippage": "3600.66",
+          "costBpsPerExposureDay": 3.75,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-3824.09",
+            "8474.11",
+            "-164.68"
+          ]
+        },
+        {
+          "symbol": "2330",
+          "netPnl": "28634.45",
+          "sameExposureHoldNetPnl": "31745.06",
+          "excessOverSameExposureHold": "-3110.61",
+          "completedTradeCount": 4,
+          "forcedLiquidationCount": 3,
+          "heldBars": 897,
+          "fees": "795.00",
+          "slippage": "2529.55",
+          "costBpsPerExposureDay": 1.71,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-3456.02",
+            "14478.52",
+            "17611.95"
+          ]
+        }
+      ],
+      "gates": {
+        "netPnlPositive": true,
+        "enoughPositiveSymbols": true,
+        "enoughCompletedTrades": true,
+        "beatsSameExposureHold": false,
+        "passed": false
+      },
+      "power": null
+    },
+    {
+      "candidateId": "trend-sma-200-every-10-volfilter-on",
+      "trendLookbackBars": 200,
+      "decisionEveryBars": 10,
+      "entryVolatilityFilter": true,
+      "aggregate": {
+        "netPnl": "51907.70",
+        "sameExposureHoldNetPnl": "71513.35",
+        "excessOverSameExposureHold": "-19605.65",
+        "completedTradeCount": 20,
+        "forcedLiquidationCount": 10,
+        "heldBars": 2808,
+        "fees": "2644.00",
+        "slippage": "10217.29",
+        "costBpsPerExposureDay": 2.29,
+        "riskRejections": 0
+      },
+      "perSymbol": [
+        {
+          "symbol": "0050",
+          "netPnl": "23442.61",
+          "sameExposureHoldNetPnl": "25869.13",
+          "excessOverSameExposureHold": "-2426.52",
+          "completedTradeCount": 3,
+          "forcedLiquidationCount": 3,
+          "heldBars": 895,
+          "fees": "437.00",
+          "slippage": "2182.44",
+          "costBpsPerExposureDay": 1.45,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-1216.18",
+            "7342.60",
+            "17316.19"
+          ]
+        },
+        {
+          "symbol": "0056",
+          "netPnl": "9056.66",
+          "sameExposureHoldNetPnl": "7317.92",
+          "excessOverSameExposureHold": "1738.74",
+          "completedTradeCount": 4,
+          "forcedLiquidationCount": 2,
+          "heldBars": 618,
+          "fees": "403.00",
+          "slippage": "2058.28",
+          "costBpsPerExposureDay": 2.04,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-1212.89",
+            "4364.10",
+            "5905.45"
+          ]
+        },
+        {
+          "symbol": "2317",
+          "netPnl": "-9151.28",
+          "sameExposureHoldNetPnl": "6268.13",
+          "excessOverSameExposureHold": "-15419.41",
+          "completedTradeCount": 9,
+          "forcedLiquidationCount": 2,
+          "heldBars": 438,
+          "fees": "1009.00",
+          "slippage": "3446.28",
+          "costBpsPerExposureDay": 6.15,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-3824.09",
+            "-4237.69",
+            "-1089.50"
+          ]
+        },
+        {
+          "symbol": "2330",
+          "netPnl": "28559.71",
+          "sameExposureHoldNetPnl": "32058.17",
+          "excessOverSameExposureHold": "-3498.46",
+          "completedTradeCount": 4,
+          "forcedLiquidationCount": 3,
+          "heldBars": 857,
+          "fees": "795.00",
+          "slippage": "2530.29",
+          "costBpsPerExposureDay": 1.77,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-3530.76",
+            "14478.52",
+            "17611.95"
+          ]
+        }
+      ],
+      "gates": {
+        "netPnlPositive": true,
+        "enoughPositiveSymbols": true,
+        "enoughCompletedTrades": true,
+        "beatsSameExposureHold": false,
+        "passed": false
+      },
+      "power": null
+    },
+    {
+      "candidateId": "trend-sma-200-every-20-volfilter-off",
+      "trendLookbackBars": 200,
+      "decisionEveryBars": 20,
+      "entryVolatilityFilter": false,
+      "aggregate": {
+        "netPnl": "68431.44",
+        "sameExposureHoldNetPnl": "78844.45",
+        "excessOverSameExposureHold": "-10413.01",
+        "completedTradeCount": 14,
+        "forcedLiquidationCount": 10,
+        "heldBars": 3108,
+        "fees": "2168.00",
+        "slippage": "8450.30",
+        "costBpsPerExposureDay": 1.68,
+        "riskRejections": 0
+      },
+      "perSymbol": [
+        {
+          "symbol": "0050",
+          "netPnl": "26668.24",
+          "sameExposureHoldNetPnl": "26890.22",
+          "excessOverSameExposureHold": "-221.98",
+          "completedTradeCount": 2,
+          "forcedLiquidationCount": 3,
+          "heldBars": 915,
+          "fees": "381.00",
+          "slippage": "1885.91",
+          "costBpsPerExposureDay": 1.2,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-476.95",
+            "9829.00",
+            "17316.19"
+          ]
+        },
+        {
+          "symbol": "0056",
+          "netPnl": "8346.90",
+          "sameExposureHoldNetPnl": "7512.60",
+          "excessOverSameExposureHold": "834.30",
+          "completedTradeCount": 4,
+          "forcedLiquidationCount": 2,
+          "heldBars": 658,
+          "fees": "401.00",
+          "slippage": "2051.69",
+          "costBpsPerExposureDay": 1.93,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-2917.52",
+            "4503.50",
+            "6760.92"
+          ]
+        },
+        {
+          "symbol": "2317",
+          "netPnl": "-391.23",
+          "sameExposureHoldNetPnl": "11171.46",
+          "excessOverSameExposureHold": "-11562.69",
+          "completedTradeCount": 6,
+          "forcedLiquidationCount": 2,
+          "heldBars": 618,
+          "fees": "762.00",
+          "slippage": "2577.23",
+          "costBpsPerExposureDay": 3.01,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-2711.72",
+            "3366.53",
+            "-1046.04"
+          ]
+        },
+        {
+          "symbol": "2330",
+          "netPnl": "33807.53",
+          "sameExposureHoldNetPnl": "33270.17",
+          "excessOverSameExposureHold": "537.36",
+          "completedTradeCount": 2,
+          "forcedLiquidationCount": 3,
+          "heldBars": 917,
+          "fees": "624.00",
+          "slippage": "1935.47",
+          "costBpsPerExposureDay": 1.25,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-1327.78",
+            "17523.36",
+            "17611.95"
+          ]
+        }
+      ],
+      "gates": {
+        "netPnlPositive": true,
+        "enoughPositiveSymbols": true,
+        "enoughCompletedTrades": false,
+        "beatsSameExposureHold": false,
+        "passed": false
+      },
+      "power": null
+    },
+    {
+      "candidateId": "trend-sma-200-every-20-volfilter-on",
+      "trendLookbackBars": 200,
+      "decisionEveryBars": 20,
+      "entryVolatilityFilter": true,
+      "aggregate": {
+        "netPnl": "63956.59",
+        "sameExposureHoldNetPnl": "74354.40",
+        "excessOverSameExposureHold": "-10397.81",
+        "completedTradeCount": 13,
+        "forcedLiquidationCount": 10,
+        "heldBars": 2908,
+        "fees": "2084.00",
+        "slippage": "8089.31",
+        "costBpsPerExposureDay": 1.73,
+        "riskRejections": 0
+      },
+      "perSymbol": [
+        {
+          "symbol": "0050",
+          "netPnl": "26668.24",
+          "sameExposureHoldNetPnl": "26890.22",
+          "excessOverSameExposureHold": "-221.98",
+          "completedTradeCount": 2,
+          "forcedLiquidationCount": 3,
+          "heldBars": 915,
+          "fees": "381.00",
+          "slippage": "1885.91",
+          "costBpsPerExposureDay": 1.2,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-476.95",
+            "9829.00",
+            "17316.19"
+          ]
+        },
+        {
+          "symbol": "0056",
+          "netPnl": "9627.24",
+          "sameExposureHoldNetPnl": "7659.26",
+          "excessOverSameExposureHold": "1967.98",
+          "completedTradeCount": 3,
+          "forcedLiquidationCount": 2,
+          "heldBars": 638,
+          "fees": "341.00",
+          "slippage": "1739.51",
+          "costBpsPerExposureDay": 1.68,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-1637.18",
+            "4503.50",
+            "6760.92"
+          ]
+        },
+        {
+          "symbol": "2317",
+          "netPnl": "-5478.82",
+          "sameExposureHoldNetPnl": "6380.37",
+          "excessOverSameExposureHold": "-11859.19",
+          "completedTradeCount": 6,
+          "forcedLiquidationCount": 2,
+          "heldBars": 458,
+          "fees": "737.00",
+          "slippage": "2521.82",
+          "costBpsPerExposureDay": 4.34,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-2711.72",
+            "-2387.40",
+            "-379.70"
+          ]
+        },
+        {
+          "symbol": "2330",
+          "netPnl": "33139.93",
+          "sameExposureHoldNetPnl": "33424.55",
+          "excessOverSameExposureHold": "-284.62",
+          "completedTradeCount": 2,
+          "forcedLiquidationCount": 3,
+          "heldBars": 897,
+          "fees": "625.00",
+          "slippage": "1942.07",
+          "costBpsPerExposureDay": 1.27,
+          "riskRejections": 0,
+          "netPnlByFold": [
+            "-1995.38",
+            "17523.36",
+            "17611.95"
+          ]
+        }
+      ],
+      "gates": {
+        "netPnlPositive": true,
+        "enoughPositiveSymbols": true,
+        "enoughCompletedTrades": false,
+        "beatsSameExposureHold": false,
+        "passed": false
+      },
+      "power": null
+    }
+  ],
+  "passedCandidateCount": 1,
+  "selectionStatus": "CANDIDATE_SELECTED",
+  "selectedCandidateId": "trend-sma-60-every-20-volfilter-on",
+  "frozenCandidateGateCheck": {
+    "sourcePath": "packages/paper-trading/zscore-win-rate-strategy-risk-normalized-v1.json",
+    "candidateCount": 24,
+    "passedWithFrozenCost": 0,
+    "passedWithPaperCostModelV2": 0,
+    "holdComparison": "NOT_RECORDED_IN_FROZEN_FILE_TREATED_AS_NOT_PASSED",
+    "gatePassCountsWithFrozenCost": {
+      "netPnlPositive": 0,
+      "enoughPositiveSymbols": 0,
+      "enoughCompletedTrades": 24
+    },
+    "gatePassCountsWithPaperCostModelV2": {
+      "netPnlPositive": 0,
+      "enoughPositiveSymbols": 0,
+      "enoughCompletedTrades": 24
+    },
+    "candidates": [
+      {
+        "candidateId": "lookback-20-entryz-0p75-exitz-neg0p25-hold-10",
+        "completedTradeCount": 306,
+        "frozenCost": {
+          "netPnl": "-6791.97",
+          "fees": "2630.26"
+        },
+        "paperCostModelV2": {
+          "completedTradeCount": 306,
+          "netPnl": "-17825.82",
+          "fees": "13713.00"
+        },
+        "netPnlDifference": "-11033.85"
+      },
+      {
+        "candidateId": "lookback-20-entryz-0p75-exitz-neg0p25-hold-20",
+        "completedTradeCount": 252,
+        "frozenCost": {
+          "netPnl": "-5672.18",
+          "fees": "2237.54"
+        },
+        "paperCostModelV2": {
+          "completedTradeCount": 252,
+          "netPnl": "-14728.20",
+          "fees": "11360.00"
+        },
+        "netPnlDifference": "-9056.02"
+      },
+      {
+        "candidateId": "lookback-20-entryz-0p75-exitz-0-hold-10",
+        "completedTradeCount": 289,
+        "frozenCost": {
+          "netPnl": "-7078.48",
+          "fees": "2497.21"
+        },
+        "paperCostModelV2": {
+          "completedTradeCount": 289,
+          "netPnl": "-17493.17",
+          "fees": "12979.00"
+        },
+        "netPnlDifference": "-10414.69"
+      },
+      {
+        "candidateId": "lookback-20-entryz-0p75-exitz-0-hold-20",
+        "completedTradeCount": 222,
+        "frozenCost": {
+          "netPnl": "-6187.33",
+          "fees": "1897.84"
+        },
+        "paperCostModelV2": {
+          "completedTradeCount": 222,
+          "netPnl": "-14202.11",
+          "fees": "9979.00"
+        },
+        "netPnlDifference": "-8014.78"
+      },
+      {
+        "candidateId": "lookback-20-entryz-1-exitz-neg0p25-hold-10",
+        "completedTradeCount": 255,
+        "frozenCost": {
+          "netPnl": "-6967.03",
+          "fees": "2186.61"
+        },
+        "paperCostModelV2": {
+          "completedTradeCount": 255,
+          "netPnl": "-16160.27",
+          "fees": "11409.00"
+        },
+        "netPnlDifference": "-9193.24"
+      },
+      {
+        "candidateId": "lookback-20-entryz-1-exitz-neg0p25-hold-20",
+        "completedTradeCount": 210,
+        "frozenCost": {
+          "netPnl": "-5424.56",
+          "fees": "1845.87"
+        },
+        "paperCostModelV2": {
+          "completedTradeCount": 210,
+          "netPnl": "-12977.99",
+          "fees": "9446.00"
+        },
+        "netPnlDifference": "-7553.43"
+      },
+      {
+        "candidateId": "lookback-20-entryz-1-exitz-0-hold-10",
+        "completedTradeCount": 244,
+        "frozenCost": {
+          "netPnl": "-7395.57",
+          "fees": "2078.59"
+        },
+        "paperCostModelV2": {
+          "completedTradeCount": 244,
+          "netPnl": "-16199.62",
+          "fees": "10930.00"
+        },
+        "netPnlDifference": "-8804.05"
+      },
+      {
+        "candidateId": "lookback-20-entryz-1-exitz-0-hold-20",
+        "completedTradeCount": 188,
+        "frozenCost": {
+          "netPnl": "-6209.73",
+          "fees": "1614.16"
+        },
+        "paperCostModelV2": {
+          "completedTradeCount": 188,
+          "netPnl": "-12990.93",
+          "fees": "8442.00"
+        },
+        "netPnlDifference": "-6781.20"
+      },
+      {
+        "candidateId": "lookback-20-entryz-1p25-exitz-neg0p25-hold-10",
+        "completedTradeCount": 210,
+        "frozenCost": {
+          "netPnl": "-6298.09",
+          "fees": "1806.96"
+        },
+        "paperCostModelV2": {
+          "completedTradeCount": 210,
+          "netPnl": "-13868.98",
+          "fees": "9407.00"
+        },
+        "netPnlDifference": "-7570.89"
+      },
+      {
+        "candidateId": "lookback-20-entryz-1p25-exitz-neg0p25-hold-20",
+        "completedTradeCount": 173,
+        "frozenCost": {
+          "netPnl": "-3701.94",
+          "fees": "1542.49"
+        },
+        "paperCostModelV2": {
+          "completedTradeCount": 173,
+          "netPnl": "-9917.75",
+          "fees": "7805.00"
+        },
+        "netPnlDifference": "-6215.81"
+      },
+      {
+        "candidateId": "lookback-20-entryz-1p25-exitz-0-hold-10",
+        "completedTradeCount": 202,
+        "frozenCost": {
+          "netPnl": "-6894.80",
+          "fees": "1702.59"
+        },
+        "paperCostModelV2": {
+          "completedTradeCount": 202,
+          "netPnl": "-14195.85",
+          "fees": "9051.00"
+        },
+        "netPnlDifference": "-7301.05"
+      },
+      {
+        "candidateId": "lookback-20-entryz-1p25-exitz-0-hold-20",
+        "completedTradeCount": 157,
+        "frozenCost": {
+          "netPnl": "-5096.79",
+          "fees": "1353.67"
+        },
+        "paperCostModelV2": {
+          "completedTradeCount": 157,
+          "netPnl": "-10760.48",
+          "fees": "7064.00"
+        },
+        "netPnlDifference": "-5663.69"
+      },
+      {
+        "candidateId": "lookback-40-entryz-0p75-exitz-neg0p25-hold-10",
+        "completedTradeCount": 244,
+        "frozenCost": {
+          "netPnl": "-4665.17",
+          "fees": "1905.28"
+        },
+        "paperCostModelV2": {
+          "completedTradeCount": 244,
+          "netPnl": "-13563.60",
+          "fees": "10851.00"
+        },
+        "netPnlDifference": "-8898.43"
+      },
+      {
+        "candidateId": "lookback-40-entryz-0p75-exitz-neg0p25-hold-20",
+        "completedTradeCount": 179,
+        "frozenCost": {
+          "netPnl": "-2427.25",
+          "fees": "1425.73"
+        },
+        "paperCostModelV2": {
+          "completedTradeCount": 179,
+          "netPnl": "-8942.57",
+          "fees": "8008.00"
+        },
+        "netPnlDifference": "-6515.32"
+      },
+      {
+        "candidateId": "lookback-40-entryz-0p75-exitz-0-hold-10",
+        "completedTradeCount": 234,
+        "frozenCost": {
+          "netPnl": "-3743.69",
+          "fees": "1854.84"
+        },
+        "paperCostModelV2": {
+          "completedTradeCount": 234,
+          "netPnl": "-12264.54",
+          "fees": "10442.00"
+        },
+        "netPnlDifference": "-8520.85"
+      },
+      {
+        "candidateId": "lookback-40-entryz-0p75-exitz-0-hold-20",
+        "completedTradeCount": 163,
+        "frozenCost": {
+          "netPnl": "-1430.83",
+          "fees": "1327.13"
+        },
+        "paperCostModelV2": {
+          "completedTradeCount": 163,
+          "netPnl": "-7349.69",
+          "fees": "7332.00"
+        },
+        "netPnlDifference": "-5918.86"
+      },
+      {
+        "candidateId": "lookback-40-entryz-1-exitz-neg0p25-hold-10",
+        "completedTradeCount": 203,
+        "frozenCost": {
+          "netPnl": "-3675.47",
+          "fees": "1573.81"
+        },
+        "paperCostModelV2": {
+          "completedTradeCount": 203,
+          "netPnl": "-11085.37",
+          "fees": "9031.00"
+        },
+        "netPnlDifference": "-7409.90"
+      },
+      {
+        "candidateId": "lookback-40-entryz-1-exitz-neg0p25-hold-20",
+        "completedTradeCount": 147,
+        "frozenCost": {
+          "netPnl": "-1766.32",
+          "fees": "1175.59"
+        },
+        "paperCostModelV2": {
+          "completedTradeCount": 147,
+          "netPnl": "-7113.78",
+          "fees": "6590.00"
+        },
+        "netPnlDifference": "-5347.46"
+      },
+      {
+        "candidateId": "lookback-40-entryz-1-exitz-0-hold-10",
+        "completedTradeCount": 199,
+        "frozenCost": {
+          "netPnl": "-3223.71",
+          "fees": "1557.95"
+        },
+        "paperCostModelV2": {
+          "completedTradeCount": 199,
+          "netPnl": "-10481.50",
+          "fees": "8863.00"
+        },
+        "netPnlDifference": "-7257.79"
+      },
+      {
+        "candidateId": "lookback-40-entryz-1-exitz-0-hold-20",
+        "completedTradeCount": 136,
+        "frozenCost": {
+          "netPnl": "-854.16",
+          "fees": "1117.06"
+        },
+        "paperCostModelV2": {
+          "completedTradeCount": 136,
+          "netPnl": "-5788.09",
+          "fees": "6137.00"
+        },
+        "netPnlDifference": "-4933.93"
+      },
+      {
+        "candidateId": "lookback-40-entryz-1p25-exitz-neg0p25-hold-10",
+        "completedTradeCount": 164,
+        "frozenCost": {
+          "netPnl": "-3991.51",
+          "fees": "1296.03"
+        },
+        "paperCostModelV2": {
+          "completedTradeCount": 164,
+          "netPnl": "-9965.19",
+          "fees": "7317.00"
+        },
+        "netPnlDifference": "-5973.68"
+      },
+      {
+        "candidateId": "lookback-40-entryz-1p25-exitz-neg0p25-hold-20",
+        "completedTradeCount": 116,
+        "frozenCost": {
+          "netPnl": "-1546.37",
+          "fees": "972.07"
+        },
+        "paperCostModelV2": {
+          "completedTradeCount": 116,
+          "netPnl": "-5746.01",
+          "fees": "5219.00"
+        },
+        "netPnlDifference": "-4199.64"
+      },
+      {
+        "candidateId": "lookback-40-entryz-1p25-exitz-0-hold-10",
+        "completedTradeCount": 161,
+        "frozenCost": {
+          "netPnl": "-3595.47",
+          "fees": "1281.32"
+        },
+        "paperCostModelV2": {
+          "completedTradeCount": 161,
+          "netPnl": "-9454.89",
+          "fees": "7188.00"
+        },
+        "netPnlDifference": "-5859.42"
+      },
+      {
+        "candidateId": "lookback-40-entryz-1p25-exitz-0-hold-20",
+        "completedTradeCount": 109,
+        "frozenCost": {
+          "netPnl": "-980.23",
+          "fees": "930.43"
+        },
+        "paperCostModelV2": {
+          "completedTradeCount": 109,
+          "netPnl": "-4918.45",
+          "fees": "4935.00"
+        },
+        "netPnlDifference": "-3938.22"
+      }
+    ]
+  },
+  "forwardStrategyHistory": {
+    "basis": "三段驗證合計，五檔（0050、0056、2317、2330、2454），每次 3 股，每檔曝險上限 20,000 元，已扣成本",
+    "strategies": [
+      {
+        "key": "frozenChallenger",
+        "candidateId": "lookback-40-entryz-1-exitz-0-hold-20",
+        "completedTradeCount": 136,
+        "frozenCost": {
+          "netPnl": "-854.16",
+          "fees": "1117.06",
+          "costBpsPerExposureDay": 22.08
+        },
+        "paperCostModelV2": {
+          "netPnl": "-5788.09",
+          "fees": "6137.00",
+          "costBpsPerExposureDay": 44.99
+        }
+      },
+      {
+        "key": "legacyReference",
+        "candidateId": "lookback-20-entry-0.04-take-0.04-hold-10",
+        "completedTradeCount": 135,
+        "frozenCost": {
+          "netPnl": "-4079.66",
+          "fees": "1483.21",
+          "costBpsPerExposureDay": 32.64
+        },
+        "paperCostModelV2": {
+          "netPnl": "-8790.54",
+          "fees": "6226.00",
+          "costBpsPerExposureDay": 56.73
+        }
+      }
+    ]
+  }
+}

@@ -11,6 +11,9 @@ import {
 } from "./forwardEvidenceAccumulator.js";
 import { taipeiDate } from "./zscoreCrossSymbolForwardEvaluator.js";
 
+/** Selection result that also records how the strategies in forward observation did historically. */
+export const COST_GATED_RESULT_PATH = "packages/paper-trading/cost-gated-selection-v1.json" as const;
+
 /** Data is stale once it trails the as-of date by more than this many weekdays. */
 export const MAX_FRESH_WEEKDAY_LAG = 5;
 
@@ -36,6 +39,14 @@ type StrategyKey = (typeof STRATEGIES)[number]["key"];
 type Verdict = Exclude<keyof typeof PAPER_STATUS_EXIT_CODES, "READ_ERROR">;
 type Improvement = "YES" | "NO" | "NOT_EVALUABLE";
 
+interface StrategyHistory {
+  readonly completedTrades: number;
+  /** Net P&L in TWD with the costs the frozen selection used. */
+  readonly netPnl: string;
+  /** The same trades priced with paperCostModelV2, which adds the 20 TWD minimum commission. */
+  readonly netPnlWithMinimumCommission: string;
+}
+
 interface StrategyReport {
   readonly key: StrategyKey;
   readonly label: string;
@@ -47,6 +58,7 @@ interface StrategyReport {
   /** null while there is no completed trade: an unknown rate is not a 0% rate. */
   readonly winRate: number | null;
   readonly warmup: readonly { readonly symbol: string; readonly tradingDaysRemaining: number }[];
+  readonly history: StrategyHistory;
 }
 
 export interface PaperStatusReport {
@@ -120,6 +132,29 @@ async function readStatusArtifact(root: string): Promise<Record<string, unknown>
   return status;
 }
 
+async function readStrategyHistories(root: string): Promise<(key: StrategyKey, candidateId: string) => StrategyHistory> {
+  const path = COST_GATED_RESULT_PATH;
+  const recorded = asRecord(parseJsonRecord(await readFile(resolve(root, path)), path)["forwardStrategyHistory"], `${path} forwardStrategyHistory`);
+  const rows = Array.isArray(recorded["strategies"]) ? recorded["strategies"] as unknown[] : [];
+  return (key, candidateId) => {
+    const label = `${path} forwardStrategyHistory.${key}`;
+    const row = asRecord(rows.find((value) => asRecord(value, label)["key"] === key), label);
+    if (row["candidateId"] !== candidateId) throw new TypeError(`${label} does not match the frozen strategy`);
+    const netPnl = (cost: string): string => {
+      const value = asRecord(row[cost], `${label}.${cost}`)["netPnl"];
+      if (typeof value !== "string" || !/^-?(?:0|[1-9]\d*)\.\d{2}$/.test(value)) {
+        throw new TypeError(`${label}.${cost}.netPnl must be a TWD amount with two decimals`);
+      }
+      return value;
+    };
+    return Object.freeze({
+      completedTrades: integer(row["completedTradeCount"], `${label}.completedTradeCount`, 0),
+      netPnl: netPnl("frozenCost"),
+      netPnlWithMinimumCommission: netPnl("paperCostModelV2"),
+    });
+  };
+}
+
 function conclusionFor(
   stale: boolean,
   strategies: readonly StrategyReport[],
@@ -148,6 +183,7 @@ export async function loadPaperStatusReport(options: {
   const root = resolve(options.projectRoot ?? PROJECT_ROOT);
   const state = await loadForwardEvidenceState(root);
   const status = await readStatusArtifact(root);
+  const historyOf = await readStrategyHistories(root);
   const label = FORWARD_EVIDENCE_STATUS_PATH;
   const recordedBatches = Array.isArray(status["batchHashes"])
     ? (status["batchHashes"] as unknown[]).map((raw) => {
@@ -211,6 +247,7 @@ export async function loadPaperStatusReport(options: {
         symbol,
         tradingDaysRemaining: Math.max(0, frozen.lookback - tradingDays),
       }))),
+      history: historyOf(key, frozen.candidateId),
     });
   }));
   const improvement = status["tradingWinRateImprovement"];
@@ -281,6 +318,21 @@ function warmupText({ lookback, warmup }: StrategyReport): string {
   return `${text}才可能出訊號（需 ${lookback} 個交易日）`;
 }
 
+function profitText(netPnl: string): string {
+  if (/^-?0\.00$/.test(netPnl)) return "不賺不賠";
+  return netPnl.startsWith("-") ? `賠 ${netPnl.slice(1)} 元` : `賺 ${netPnl} 元`;
+}
+
+function historyText(strategies: readonly StrategyReport[]): string {
+  const recorded = strategies.map(({ label, history }) => (
+    history.completedTrades === 0 ? `${label}沒有完成交易` : `${label}${profitText(history.netPnl)}（${history.completedTrades} 筆）`
+  ));
+  const traded = strategies.filter(({ history }) => history.completedTrades > 0);
+  const repriced = traded.map(({ label, history }) => `${label}${profitText(history.netPnlWithMinimumCommission)}`);
+  return `歷史回測（扣成本）：${recorded.join("、")}`
+    + (repriced.length === 0 ? "" : `；再計入最低手續費 20 元：${repriced.join("、")}`);
+}
+
 export function formatPaperStatusReport(report: PaperStatusReport): string {
   const { data, requirements } = report;
   const lines = [
@@ -300,6 +352,7 @@ export function formatPaperStatusReport(report: PaperStatusReport): string {
         + `，勝率${strategy.winRate === null ? "" : " "}${winRate}；${warmupText(strategy)}`,
     );
   }
+  lines.push(historyText(report.strategies));
   lines.push(`下一步：${report.nextCommand}（${report.nextStep}）`);
   return `${lines.join("\n")}\n`;
 }

@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { CROSS_SYMBOL_RESEARCH_RISK_V1 } from "./crossSymbolResearchRisk.js";
 import { createFrozenMeanReversionStrategy, loadFrozenCrossSymbolChallenger } from "./crossSymbolWinRateValidationV1.js";
 import { asRecord, parseJsonRecord } from "./forwardEvidenceAccumulator.js";
+import { COST_GATED_RESULT_PATH } from "./forwardEvidenceStatusReport.js";
 import { parseHistoricalCsv, type ParsedHistoricalCsv } from "./historicalBaseline.js";
 import { publicTwCostScenarioV2 } from "./paperCostModelV2.js";
 import { runPaperSession } from "./sessionRunner.js";
@@ -17,11 +18,11 @@ import {
   formatTwdMinor,
   ZSCORE_RISK_NORMALIZED_SELECTION_ARTIFACT_PATH,
 } from "./zscoreWinRateSelector.js";
+import { RollingZScoreMeanReversionV1Strategy } from "./zscoreStrategy.js";
 
 export const COST_GATED_PROTOCOL_PATH = "packages/paper-trading/cost-gated-selection-protocol-v1.json" as const;
 /** Pins the protocol committed before any candidate ran. Changing the rules requires a v2 protocol. */
 export const COST_GATED_PROTOCOL_SHA256 = "8e31e550923f566367244105ed97e2d686cedc8de3e82d39217aaf3f4477511d" as const;
-export const COST_GATED_RESULT_PATH = "packages/paper-trading/cost-gated-selection-v1.json" as const;
 export const MAX_CANDIDATES = 24;
 
 const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -495,9 +496,12 @@ function sumOf<T>(rows: readonly T[], pick: (row: T) => bigint): bigint {
 }
 
 const naturalCount = (trades: readonly ReplayTrade[]) => trades.filter(({ forced }) => !forced).length;
-const basisPoints = (numerator: bigint, denominator: bigint) => (
-  denominator === 0n ? null : Number(((numerator * 1_000_000n) / denominator).toString()) / 100
-);
+/** Fees and slippage as basis points of each day's held market value; null without exposure. */
+function costBpsPerExposureDay(replays: readonly Replay[]): number | null {
+  const exposure = sumOf(replays, ({ exposureMinorDays }) => exposureMinorDays);
+  const costs = sumOf(replays, ({ feesMinor, slippageMinor }) => feesMinor + slippageMinor);
+  return exposure === 0n ? null : Number((costs * 1_000_000n) / exposure) / 100;
+}
 
 function evaluateCandidate(candidate: TrendCandidate, inputs: readonly SymbolInput[], protocol: CostGatedProtocol) {
   const perSymbol = inputs.map((input) => {
@@ -518,7 +522,6 @@ function evaluateCandidate(candidate: TrendCandidate, inputs: readonly SymbolInp
   const summary = (rows: typeof allSegments) => {
     const net = sumOf(rows, ({ replay }) => replay.netPnlMinor);
     const hold = sumOf(rows, ({ holdMinor }) => holdMinor);
-    const costs = sumOf(rows, ({ replay }) => replay.feesMinor + replay.slippageMinor);
     const own = rows.flatMap(({ replay }) => replay.trades);
     return Object.freeze({
       netPnl: formatTwdMinor(net),
@@ -529,7 +532,7 @@ function evaluateCandidate(candidate: TrendCandidate, inputs: readonly SymbolInp
       heldBars: rows.reduce((sum, { replay }) => sum + replay.heldBars, 0),
       fees: formatTwdMinor(sumOf(rows, ({ replay }) => replay.feesMinor)),
       slippage: formatTwdMinor(sumOf(rows, ({ replay }) => replay.slippageMinor)),
-      costBpsPerExposureDay: basisPoints(costs, sumOf(rows, ({ replay }) => replay.exposureMinorDays)),
+      costBpsPerExposureDay: costBpsPerExposureDay(rows.map(({ replay }) => replay)),
       riskRejections: rows.reduce((sum, { replay }) => sum + replay.riskRejections, 0),
     });
   };
@@ -662,29 +665,33 @@ function withCostModelV2(
   }]));
 }
 
-function replayLegacyReference(parsedBySymbol: ReadonlyMap<string, ParsedHistoricalCsv>, legacyArtifact: unknown, sha256: string) {
-  const challenger = loadFrozenCrossSymbolChallenger(legacyArtifact);
+/** Replays a strategy already in forward observation over the old folds, with the old fixed 3-share size. */
+function replayForwardStrategy(
+  parsedBySymbol: ReadonlyMap<string, ParsedHistoricalCsv>,
+  createStrategy: () => PaperStrategy,
+  inputSha256: string,
+) {
   const replays = [...parsedBySymbol.values()].flatMap(({ session }) => (
     buildZScoreRollingOriginFolds(session.events.length).map(({ validationStartIndex, validationEndIndex }) => {
       const events = session.events.slice(0, validationEndIndex);
       const activeFrom = events[validationStartIndex]!.timestamp;
-      const inner = createFrozenMeanReversionStrategy(challenger);
+      const inner = createStrategy();
       const strategy: PaperStrategy = {
         strategyVersion: inner.strategyVersion,
         decide: (input) => (input.current.timestamp < activeFrom ? 0 : inner.decide(input)),
       };
       return summarizeReplay(
-        runPaperSession({ ...session, events }, sha256, undefined, strategy, CROSS_SYMBOL_RESEARCH_RISK_V1),
+        runPaperSession({ ...session, events }, inputSha256, undefined, strategy, CROSS_SYMBOL_RESEARCH_RISK_V1),
         events,
         true,
       );
     })
   ));
   return {
-    candidateId: challenger.id,
     completedTradeCount: replays.reduce((sum, { trades }) => sum + trades.length, 0),
     netPnlMinor: sumOf(replays, ({ netPnlMinor }) => netPnlMinor),
     feesMinor: sumOf(replays, ({ feesMinor }) => feesMinor),
+    costBpsPerExposureDay: costBpsPerExposureDay(replays),
   };
 }
 
@@ -719,15 +726,29 @@ export function compareFrozenCandidateCosts(
     netPnlDifference: formatTwdMinor(after.netPnlMinor - before.netPnlMinor),
   });
   const selectedId = asRecord(frozen["selectedFutureCandidate"], "selectedFutureCandidate")["id"];
-  const selectedIndex = frozenRows.findIndex(({ candidateId }) => candidateId === selectedId);
-  if (selectedIndex < 0) throw new TypeError("frozen selected candidate is not in its own grid");
-  const history = (key: string, before: Omit<typeof frozenRows[number], "gates">, after: Omit<typeof frozenRows[number], "gates">) => Object.freeze({
-    key,
-    candidateId: before.candidateId,
-    completedTradeCount: before.completedTradeCount,
-    frozenCost: money(before),
-    paperCostModelV2: money(after),
-  });
+  const selected = candidates.find(({ candidateId }) => candidateId === selectedId);
+  if (selected === undefined) throw new TypeError("frozen selected candidate is not in its own grid");
+  const legacy = loadFrozenCrossSymbolChallenger(legacyArtifact);
+  const history = (key: string, candidateId: string, createStrategy: () => PaperStrategy) => {
+    const [before, after] = [parsedBySymbol, repriced].map((parsed) => replayForwardStrategy(parsed, createStrategy, protocol.inputSha256));
+    return Object.freeze({
+      key,
+      candidateId,
+      completedTradeCount: before!.completedTradeCount,
+      frozenCost: Object.freeze({ ...money(before!), costBpsPerExposureDay: before!.costBpsPerExposureDay }),
+      paperCostModelV2: Object.freeze({ ...money(after!), costBpsPerExposureDay: after!.costBpsPerExposureDay }),
+    });
+  };
+  const challengerHistory = history(
+    "frozenChallenger", selected.candidateId, () => new RollingZScoreMeanReversionV1Strategy(selected.parameters),
+  );
+  const recorded = frozenRows.find(({ candidateId }) => candidateId === selectedId)!;
+  if (
+    challengerHistory.frozenCost.netPnl !== formatTwdMinor(recorded.netPnlMinor)
+    || challengerHistory.completedTradeCount !== recorded.completedTradeCount
+  ) {
+    throw new Error("replayed forward strategy does not reproduce its frozen result");
+  }
   return Object.freeze({
     frozenCandidateGateCheck: Object.freeze({
       sourcePath: ZSCORE_RISK_NORMALIZED_SELECTION_ARTIFACT_PATH,
@@ -742,12 +763,8 @@ export function compareFrozenCandidateCosts(
     forwardStrategyHistory: Object.freeze({
       basis: "三段驗證合計，五檔（0050、0056、2317、2330、2454），每次 3 股，每檔曝險上限 20,000 元，已扣成本",
       strategies: Object.freeze([
-        history("frozenChallenger", frozenRows[selectedIndex]!, repricedRows[selectedIndex]!),
-        history(
-          "legacyReference",
-          replayLegacyReference(parsedBySymbol, legacyArtifact, protocol.inputSha256),
-          replayLegacyReference(repriced, legacyArtifact, protocol.inputSha256),
-        ),
+        challengerHistory,
+        history("legacyReference", legacy.id, () => createFrozenMeanReversionStrategy(legacy)),
       ]),
     }),
   });
