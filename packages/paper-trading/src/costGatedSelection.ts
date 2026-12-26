@@ -354,6 +354,8 @@ export interface Replay {
   /** Sum of daily closing market value: the exposure the capital actually carried. */
   readonly exposureMinorDays: bigint;
   readonly heldBars: number;
+  /** Shares held after each bar's fills, one value per bar. */
+  readonly positionQuantities: readonly number[];
   readonly riskRejections: number;
   readonly trades: readonly ReplayTrade[];
 }
@@ -386,8 +388,10 @@ function summarizeReplay(result: JsonRecord, events: readonly MarketEvent[], ope
   let quantity = 0;
   let exposureMinorDays = 0n;
   let heldBars = 0;
+  const positionQuantities: number[] = [];
   for (const event of events) {
     quantity += fillsByEvent.get(event.eventId) ?? 0;
+    positionQuantities.push(quantity);
     exposureMinorDays += event.priceMinor * BigInt(quantity);
     if (quantity > 0) heldBars += 1;
   }
@@ -407,6 +411,7 @@ function summarizeReplay(result: JsonRecord, events: readonly MarketEvent[], ope
     slippageMinor,
     exposureMinorDays,
     heldBars,
+    positionQuantities: Object.freeze(positionQuantities),
     riskRejections,
     trades: Object.freeze(trades),
   });

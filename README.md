@@ -89,6 +89,28 @@ the two that began before this check existed, both of which lost money
 historically, or points to a hash-pinned luck-check result that passed the cost
 gates and the luck check. To add a strategy, register its result file there.
 
+## Cash dividends in the hold comparison
+
+```sh
+npm run paper:fetch-dividends          # TWSE, 7 requests, about half a minute
+npm run paper:compare-dividends        # add -- --json for JSON
+```
+
+The selection above ignores cash dividends on both sides. The comparison repeats
+it for the already selected candidate and shows every symbol without and with
+dividends. The rules (held at the close before the ex date, pre-tax, not
+reinvested) are fixed in
+`packages/paper-trading/cash-dividend-comparison-protocol-v1.json`, committed
+before any dividend code; nothing is re-selected and no gate changes.
+
+Only the fetch command uses the network. It writes
+`data/market/twse-ex-dividend-v1/dividends.json` once and makes no request when a
+valid file exists. Without that file the comparison says `還沒有資料`. A missing
+symbol, a duplicate, an unexpected format, or a disagreement with the price file
+or the 0050 fund record stops it before any number with dividends is shown. The
+JSON form of the TWSE table could not be checked in advance; the protocol lists
+what was confirmed and what is assumed.
+
 ## Prediction result inspector
 
 Inspect an already-validated prediction/retraining artifact with the existing
