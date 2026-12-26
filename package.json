@@ -31,6 +31,7 @@
     "paper:select-zscore-risk-normalized-win-rate": "npm run build --workspace @mms/paper-trading && node packages/paper-trading/dist/zscoreRiskNormalizedWinRateSelector.js",
     "paper:evaluate-zscore-forward": "npm run build --workspace @mms/paper-trading && node packages/paper-trading/dist/zscoreCrossSymbolForwardEvaluator.js",
     "paper:evaluate-risk-normalized-zscore-forward": "npm run build --workspace @mms/paper-trading && node packages/paper-trading/dist/zscoreRiskNormalizedCrossSymbolForwardEvaluator.js",
+    "paper:status": "node scripts/paperStatus.mjs",
     "paper:update-forward-evidence": "npm run build --workspace @mms/paper-trading && node packages/paper-trading/dist/forwardEvidenceAccumulator.js",
     "verify": "npm run lint && npm run build && npm run typecheck && npm test && npm run test:scripts",
     "research:tw": "node scripts/runTwStrategyResearchStudy.mjs",

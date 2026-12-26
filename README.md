@@ -22,6 +22,29 @@ positions are research evidence, not current trading signals. The platform does
 not provide investment advice or trading execution. No production database has
 been selected, and the local bootstrap has no configured remote.
 
+## Forward evidence status
+
+Show, in a few lines of Chinese, whether the frozen strategies can be compared
+yet, how old the forward data is, and which command to run next:
+
+```sh
+npm run build
+npm run paper:status
+npm run --silent paper:status -- --json --as-of 2026-12-25
+```
+
+The command reads checked-in evidence only: no network access, no file
+changes. Without `--as-of` it uses today's date in Taipei. Data counts as
+stale after more than five weekdays (national holidays are not subtracted).
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Evidence is fresh and sufficient |
+| 1 | Evidence could not be read, or an argument is invalid |
+| 2 | Evidence is fresh but insufficient |
+| 3 | Data is stale, whether or not it is sufficient |
+| 4 | Compiled report is missing or older than its source; run `npm run build` first |
+
 ## Prediction result inspector
 
 Inspect an already-validated prediction/retraining artifact with the existing

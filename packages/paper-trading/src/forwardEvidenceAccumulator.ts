@@ -100,14 +100,14 @@ interface RunOptions {
   readonly evaluate?: typeof evaluateZScoreCrossSymbolForward;
 }
 
-function asRecord(value: unknown, label: string): Record<string, unknown> {
+export function asRecord(value: unknown, label: string): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new TypeError(`${label} must be an object`);
   }
   return value as Record<string, unknown>;
 }
 
-function validDate(value: unknown): value is string {
+export function validDate(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const timestamp = Date.parse(`${value}T00:00:00.000Z`);
   return Number.isSafeInteger(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value;
@@ -131,15 +131,20 @@ function decodeUtf8(bytes: Uint8Array, label: string): string {
   }
 }
 
-async function readJson(root: string, path: string, label: string): Promise<Record<string, unknown>> {
-  const bytes = await readFile(resolve(root, path));
+export function parseJsonRecord(bytes: Uint8Array, label: string): Record<string, unknown> {
+  const text = decodeUtf8(bytes, label);
+  let value: unknown;
   try {
-    return asRecord(JSON.parse(decodeUtf8(bytes, label)) as unknown, label);
+    value = JSON.parse(text) as unknown;
   } catch (error) {
-    if (error instanceof TypeError) throw error;
     const detail = error instanceof Error ? error.message : "invalid JSON";
     throw new TypeError(`${label} is not valid JSON: ${detail}`);
   }
+  return asRecord(value, label);
+}
+
+async function readJson(root: string, path: string, label: string): Promise<Record<string, unknown>> {
+  return parseJsonRecord(await readFile(resolve(root, path)), label);
 }
 
 function exactKeys(value: Record<string, unknown>, expected: readonly string[], label: string): void {
@@ -284,8 +289,7 @@ async function readImmutableAuthorities(root: string): Promise<{
   const bytes = await Promise.all(paths.map((path) => readFile(resolve(root, path))));
   const byPath = new Map<string, Uint8Array>(paths.map((path, index) => [path, bytes[index]!]));
   const json = (path: string): Record<string, unknown> => {
-    const raw = JSON.parse(decodeUtf8(byPath.get(path)!, path)) as unknown;
-    return asRecord(raw, path);
+    return parseJsonRecord(byPath.get(path)!, path);
   };
   const p194Csv = byPath.get(P194_CSV_PATH)!;
   const p194Provenance = json(P194_PROVENANCE_PATH);
@@ -420,6 +424,16 @@ export async function loadForwardEvidenceState(projectRoot = PROJECT_ROOT): Prom
   readonly latestForwardDate: string;
   readonly cumulativeRows: number;
   readonly batchCount: number;
+  readonly batchHashes: ForwardState["batchHashes"];
+  readonly perSymbol: readonly {
+    readonly symbol: string;
+    readonly tradingDays: number;
+    readonly latestDate: string;
+  }[];
+  readonly strategies: Readonly<Record<"legacyReference" | "frozenChallenger", {
+    readonly candidateId: string;
+    readonly lookback: number;
+  }>>;
 }> {
   const state = await readState(projectRoot);
   return Object.freeze({
@@ -428,6 +442,21 @@ export async function loadForwardEvidenceState(projectRoot = PROJECT_ROOT): Prom
     latestForwardDate: state.latestForwardDate,
     cumulativeRows: state.rows.length,
     batchCount: state.batchHashes.length,
+    batchHashes: state.batchHashes,
+    perSymbol: Object.freeze(FIXED_SYMBOLS.map((symbol) => {
+      const rows = state.rows.filter((row) => row.symbol === symbol);
+      return Object.freeze({ symbol, tradingDays: rows.length, latestDate: rowRange(rows).end });
+    })),
+    strategies: Object.freeze({
+      legacyReference: Object.freeze({
+        candidateId: state.legacyIdentity.id,
+        lookback: state.legacyIdentity.parameters.lookback,
+      }),
+      frozenChallenger: Object.freeze({
+        candidateId: state.challengerIdentity.id,
+        lookback: state.challengerIdentity.parameters.lookback,
+      }),
+    }),
   });
 }
 
