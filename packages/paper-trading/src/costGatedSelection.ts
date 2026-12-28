@@ -9,7 +9,7 @@ import { asRecord, parseJsonRecord } from "./forwardEvidenceAccumulator.js";
 import { COST_GATED_RESULT_PATH } from "./forwardEvidenceStatusReport.js";
 import { parseHistoricalCsv, type ParsedHistoricalCsv } from "./historicalBaseline.js";
 import { publicTwCostScenarioV2 } from "./paperCostModelV2.js";
-import { runPaperSession } from "./sessionRunner.js";
+import { runPaperSession, type PaperSessionEquityPoint } from "./sessionRunner.js";
 import type { MarketEvent, PaperStrategy, SimulationEvent, SyntheticTradingTerms } from "./types.js";
 import {
   buildZScoreCandidateGrid,
@@ -354,8 +354,15 @@ export interface Replay {
   /** Sum of daily closing market value: the exposure the capital actually carried. */
   readonly exposureMinorDays: bigint;
   readonly heldBars: number;
+  /** Shares held after each bar's fills, one value per bar. */
+  readonly positionQuantities: readonly number[];
   readonly riskRejections: number;
   readonly trades: readonly ReplayTrade[];
+}
+
+export interface SegmentReplay extends Replay {
+  /** Marked-to-market P&L since the segment started, one value per bar; the last one is netPnlMinor. */
+  readonly cumulativePnlMinor: readonly bigint[];
 }
 
 /** Summarises a finished paper session. The account must be flat unless openPositionAllowed. */
@@ -381,8 +388,10 @@ function summarizeReplay(result: JsonRecord, events: readonly MarketEvent[], ope
   let quantity = 0;
   let exposureMinorDays = 0n;
   let heldBars = 0;
+  const positionQuantities: number[] = [];
   for (const event of events) {
     quantity += fillsByEvent.get(event.eventId) ?? 0;
+    positionQuantities.push(quantity);
     exposureMinorDays += event.priceMinor * BigInt(quantity);
     if (quantity > 0) heldBars += 1;
   }
@@ -402,6 +411,7 @@ function summarizeReplay(result: JsonRecord, events: readonly MarketEvent[], ope
     slippageMinor,
     exposureMinorDays,
     heldBars,
+    positionQuantities: Object.freeze(positionQuantities),
     riskRejections,
     trades: Object.freeze(trades),
   });
@@ -422,7 +432,7 @@ export function replayStates(
   events: readonly MarketEvent[],
   states: readonly boolean[],
   protocol: Pick<CostGatedProtocol, "instrumentTypes" | "slippageBps" | "targetNotionalMinor" | "maximumPositionQuantity" | "inputSha256">,
-): Replay {
+): SegmentReplay {
   if (events.length < 3 || states.length !== events.length) throw new TypeError("segment needs one state per bar and at least three bars");
   const stateByTimestamp = new Map(events.map((event, index) => [event.timestamp, index < events.length - 2 && states[index]!]));
   const strategy: PaperStrategy = {
@@ -432,7 +442,7 @@ export function replayStates(
       return positionQuantity > 0 ? positionQuantity : Number(protocol.targetNotionalMinor / current.priceMinor);
     },
   };
-  return summarizeReplay(runPaperSession({
+  const result = runPaperSession({
     ...session,
     simulation: {
       ...session.simulation,
@@ -440,7 +450,14 @@ export function replayStates(
       terms: costTerms(session.asset.symbol, protocol),
     },
     events,
-  }, protocol.inputSha256, undefined, strategy, CROSS_SYMBOL_RESEARCH_RISK_V1), events, false);
+  }, protocol.inputSha256, undefined, strategy, CROSS_SYMBOL_RESEARCH_RISK_V1, { captureEquityCurve: true });
+  const replay = summarizeReplay(result, events, false);
+  const cumulativePnlMinor = (result["equityCurve"] as readonly PaperSessionEquityPoint[])
+    .map(({ equityMinor }) => equityMinor - CROSS_SYMBOL_RESEARCH_RISK_V1.initialCapitalMinor);
+  if (cumulativePnlMinor.length !== events.length || cumulativePnlMinor.at(-1) !== replay.netPnlMinor) {
+    throw new Error("daily P&L does not reconcile with the segment's net P&L");
+  }
+  return Object.freeze({ ...replay, cumulativePnlMinor: Object.freeze(cumulativePnlMinor) });
 }
 
 /** Hold P&L scaled to the candidate's exposure, rounded up so that rounding never helps the candidate. */
@@ -482,13 +499,13 @@ export function estimatePower(
   });
 }
 
-interface SymbolInput {
+export interface SymbolInput {
   readonly symbol: string;
   readonly session: ParsedHistoricalCsv["session"];
   readonly bars: readonly PriceBar[];
   readonly closes: readonly number[];
   readonly segments: readonly Segment[];
-  readonly holds: readonly Replay[];
+  readonly holds: readonly SegmentReplay[];
 }
 
 function sumOf<T>(rows: readonly T[], pick: (row: T) => bigint): bigint {
@@ -503,20 +520,21 @@ function costBpsPerExposureDay(replays: readonly Replay[]): number | null {
   return exposure === 0n ? null : Number((costs * 1_000_000n) / exposure) / 100;
 }
 
-function evaluateCandidate(candidate: TrendCandidate, inputs: readonly SymbolInput[], protocol: CostGatedProtocol) {
-  const perSymbol = inputs.map((input) => {
-    const segments = input.segments.map((segment, index) => {
-      const replay = replayStates(
-        input.session,
-        input.bars.slice(segment.startIndex, segment.endIndex).map(({ event }) => event),
-        trendStates(input.closes, segment, candidate, protocol),
-        protocol,
-      );
-      const holdMinor = sameExposureHoldPnlMinor(input.holds[index]!, replay.exposureMinorDays);
-      return { segment, replay, holdMinor };
-    });
-    return { symbol: input.symbol, segments };
+/** Replays one candidate over one symbol's validation segments. */
+export function replayCandidateSegments(candidate: TrendCandidate, input: SymbolInput, protocol: CostGatedProtocol) {
+  return input.segments.map((segment, index) => {
+    const replay = replayStates(
+      input.session,
+      input.bars.slice(segment.startIndex, segment.endIndex).map(({ event }) => event),
+      trendStates(input.closes, segment, candidate, protocol),
+      protocol,
+    );
+    return { segment, hold: input.holds[index]!, replay, holdMinor: sameExposureHoldPnlMinor(input.holds[index]!, replay.exposureMinorDays) };
   });
+}
+
+function evaluateCandidate(candidate: TrendCandidate, inputs: readonly SymbolInput[], protocol: CostGatedProtocol) {
+  const perSymbol = inputs.map((input) => ({ symbol: input.symbol, segments: replayCandidateSegments(candidate, input, protocol) }));
   const allSegments = perSymbol.flatMap(({ segments }) => segments);
   const trades = allSegments.flatMap(({ replay }) => replay.trades);
   const summary = (rows: typeof allSegments) => {
@@ -579,11 +597,11 @@ export function rankPassingCandidates<T extends Ranked>(rows: readonly T[]): rea
   ));
 }
 
-/** Runs only the protocol's candidates on the protocol's symbols. NO_CANDIDATE is a normal outcome. */
-export function selectCostGatedCandidate(
+/** Audits the protocol's symbols and prepares the usable ones, with a full hold replay per segment. */
+export function prepareSymbolInputs(
   parsedBySymbol: ReadonlyMap<string, ParsedHistoricalCsv>,
   protocol: CostGatedProtocol,
-): JsonRecord {
+): { readonly audits: readonly SymbolAudit[]; readonly inputs: readonly SymbolInput[] } {
   const barsBySymbol = new Map(protocol.symbols.map((symbol) => {
     const parsed = parsedBySymbol.get(symbol);
     if (!parsed || parsed.symbol !== symbol) throw new TypeError(`selection input for ${symbol} is missing`);
@@ -607,6 +625,15 @@ export function selectCostGatedCandidate(
       }),
     };
   });
+  return { audits, inputs };
+}
+
+/** Runs only the protocol's candidates on the protocol's symbols. NO_CANDIDATE is a normal outcome. */
+export function selectCostGatedCandidate(
+  parsedBySymbol: ReadonlyMap<string, ParsedHistoricalCsv>,
+  protocol: CostGatedProtocol,
+): JsonRecord {
+  const { audits, inputs } = prepareSymbolInputs(parsedBySymbol, protocol);
   const evaluated = inputs.length === 0
     ? []
     : protocol.candidates.map((candidate) => evaluateCandidate(candidate, inputs, protocol));
@@ -779,13 +806,17 @@ function gateCounts(rows: readonly { readonly gates: GateOutcome }[]) {
   });
 }
 
-async function readPinned(root: string, path: string, sha256: string): Promise<Uint8Array> {
+export async function readPinned(root: string, path: string, sha256: string): Promise<Uint8Array> {
   const bytes = await readFile(resolve(root, path));
   if (createHash("sha256").update(bytes).digest("hex") !== sha256) throw new TypeError(`${path} does not match its pinned SHA-256`);
   return bytes;
 }
 
-export async function buildCostGatedSelectionResult(projectRoot: string = PROJECT_ROOT): Promise<string> {
+/** Reads the registered protocol and its price file, both pinned by hash. */
+export async function loadCostGatedInputs(projectRoot: string): Promise<{
+  readonly protocol: CostGatedProtocol;
+  readonly parsedBySymbol: ReadonlyMap<string, ParsedHistoricalCsv>;
+}> {
   const protocol = parseCostGatedProtocol(parseJsonRecord(
     await readPinned(projectRoot, COST_GATED_PROTOCOL_PATH, COST_GATED_PROTOCOL_SHA256), COST_GATED_PROTOCOL_PATH,
   ));
@@ -793,6 +824,11 @@ export async function buildCostGatedSelectionResult(projectRoot: string = PROJEC
   const parsedBySymbol = new Map(protocol.symbols.map((symbol) => (
     [symbol, parseHistoricalCsv(csv, symbol, protocol.inputPath, SOURCE_PROFILE)] as const
   )));
+  return { protocol, parsedBySymbol };
+}
+
+export async function buildCostGatedSelectionResult(projectRoot: string = PROJECT_ROOT): Promise<string> {
+  const { protocol, parsedBySymbol } = await loadCostGatedInputs(projectRoot);
   const readJson = async (path: string) => parseJsonRecord(await readFile(resolve(projectRoot, path)), path);
   const result = {
     schemaVersion: 1,

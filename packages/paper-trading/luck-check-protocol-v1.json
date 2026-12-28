@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "protocolId": "luck-check-protocol-v1",
+  "registration": {
+    "rule": "這份協議在算出任何真實的每日超額數列、p 值或校正結果之前單獨 commit。看到結果後不可改統計量、區塊長度、次數、種子、門檻或校正範圍；要改就另開 v2。",
+    "question": "cost-gated-selection-v1 選中的候選比同曝險持有多賺的錢，是不是從 12 個候選裡挑最好的那個就會碰到的運氣？",
+    "factsSeenBeforeRegistration": [
+      "看過 v1 已公布的加總：12 個候選各自的超額合計、過關結果，以及選中的候選合計 +908.04 元（0050 -2,249.18、0056 -483.72、2317 +4,134.74、2330 -493.80）。",
+      "沒看過任何候選的每日超額數列、它的波動、自相關或 p 值。",
+      "這份歷史資料在 repo 內已被多次研究使用。通過檢定只代表可以排進前瞻觀察，不代表策略有效。"
+    ]
+  },
+  "inputs": {
+    "selectionProtocolPath": "packages/paper-trading/cost-gated-selection-protocol-v1.json",
+    "selectionProtocolSha256": "8e31e550923f566367244105ed97e2d686cedc8de3e82d39217aaf3f4477511d",
+    "selectionResultPath": "packages/paper-trading/cost-gated-selection-v1.json",
+    "selectionResultSha256": "ce11d5920ab89c1faa2c2b3c3bc9d720b7676fa6890881026bf2f51e9f65519a",
+    "cutoffDate": "2026-08-11"
+  },
+  "series": {
+    "unit": "minor（0.01 元），整數",
+    "daily": "候選當日權益變動減去同曝險持有當日權益變動。沿用 v1 的標的、分段、成交、成本和曝險比例；每段第一日的變動從起始資金算起，段末強制出清的成本算在最後一日。",
+    "hold": "持有的累計損益乘上 v1 的曝險比例（候選每日持有市值總和 / 持有每日持有市值總和），用 v1 的同一個無條件往上取整規則，再取相鄰兩日的差。每段最後一日的累計因此等於 v1 的數字。",
+    "reconciliation": "每檔加總和四檔合計都必須逐分等於 v1 結果檔的 excessOverSameExposureHold；12 個候選全部要對得上，否則停止。",
+    "panel": "列是四檔日期的聯集，欄是 12 個候選，格子是該日各檔超額加總。某檔缺日時該檔當日記 0，跨缺日的變動記在下一筆實際資料那天，不補值。",
+    "minimumEvaluationDays": 250,
+    "minimumEvaluationDaysRule": "天數不足就輸出 NOT_EVALUABLE，永遠不算過關。"
+  },
+  "test": {
+    "id": "WHITE_REALITY_CHECK_STATIONARY_BOOTSTRAP",
+    "nullHypothesis": "12 個候選的每日超額期望值都不大於 0。",
+    "statistic": "V_k = 候選 k 的每日超額加總（元）。不除以標準差。",
+    "bootstrapStatistic": "每次重抽算 max_k (V*_k - V_k)，V*_k 是重抽後的加總。12 個候選共用同一組重抽日期，保留候選之間和標的之間的相關。",
+    "pValue": "選中候選的 p = (1 + 次數[max_k (V*_k - V_k) >= V_選中]) / (B + 1)。分布取的是 12 個候選的最大值，所以已經扣掉挑最好的造成的高估。",
+    "whyRealityCheck": [
+      "v1 是按超額合計的金額排名，White 的統計量就是同一個金額，校正的對象和實際做的決定一致；也能直接說出沒有優勢時挑最好的平均會多賺幾元。",
+      "Hansen SPA 會依資料剔除很差的候選並除以估計的標準差，檢出率較高，但多了兩個要從同一份資料估計的東西，小樣本容易太鬆。這裡 12 個候選的部位金額相同、波動相近，除以標準差的好處不大。",
+      "代價：很差的候選也算進最大值，所以這個檢定偏保守。檢出率在校正裡照實列出。"
+    ],
+    "oneSidedAlpha": 0.05,
+    "passRule": "V_選中 > 0，而且 p <= 0.05，而且天數足夠，而且校正合格。",
+    "resamples": 10000,
+    "blockLength": {
+      "method": "Politis-Romano 定態區塊重抽，區塊長度為幾何分布，頭尾相接。",
+      "expectedLengthRule": "round(天數的立方根)，至少 1。只看天數，不看損益，沒有挑選空間。"
+    },
+    "random": {
+      "generator": "sfc32，狀態為（seed, stream, purpose, 1），先丟掉 20 個輸出",
+      "seed": 20261226,
+      "stream": "真實資料一律 0；校正用模擬編號",
+      "purposes": { "syntheticData": 1, "bootstrap": 2 },
+      "draws": "每個區塊先抽起點 floor(u * 天數)，再抽長度 1 + floor(log(1 - u) / log(1 - 1/平均長度))，超過剩餘天數就截短。"
+    }
+  },
+  "descriptiveOnly": {
+    "rule": "下面的數字只供說明，不影響過關。",
+    "leaveOneSymbolOut": "依序拿掉四檔中的一檔，用剩下三檔重算 12 個候選的數列、選中候選的超額和 p，同一種子。",
+    "blockLengthSensitivity": "平均區塊長度改成規則值的一半和兩倍（四捨五入，至少 1）各重算一次 p，同一種子。",
+    "luckSize": "max_k (V*_k - V_k) 的中位數和第 95 百分位，也就是 12 個候選都沒優勢時，挑最好的那個通常會多賺的金額，以及過關需要的金額。",
+    "requiredDays": "以 80% 機率分辨出目前這麼大的優勢需要的交易日數 = ceil(天數 * ((c + 0.8416212 * s) / V_選中)^2)。s 是選中候選 V* - V 的標準差。c 有兩種：重挑一次 12 個候選時用第 95 百分位；前瞻只看這一個候選時用 1.6448536 * s。V_選中 <= 0 時不可分辨，輸出 null。"
+  },
+  "calibration": {
+    "rule": "先只用合成資料跑，全部合格才可以算真實結果。不合格就停下回報，不換方法、參數或種子重試。",
+    "simulations": 4000,
+    "resamplesPerSimulation": 999,
+    "decision": "和真實流程相同：先挑超額合計最高的候選，再用上面的檢定判斷它過不過關。天數、區塊規則、門檻都相同。",
+    "syntheticData": {
+      "symbols": 4,
+      "rowsPerSymbol": 1604,
+      "folds": "buildZScoreRollingOriginFolds，和 v1 相同，前 1/4 暖身",
+      "returns": "每檔日報酬為 GARCH(1,1)：下一日變異數 = 長期變異數 * (1 - alpha - beta) + alpha * 報酬^2 + beta * 變異數；標準化後的 t 分布衝擊，四檔有共同因子且共用同一天的厚尾倍數；超過正負 9.9% 截斷。平均報酬為 0。",
+      "dailyVolatility": 0.015,
+      "garchAlpha": 0.08,
+      "garchBeta": 0.9,
+      "studentDegreesOfFreedom": 6,
+      "crossSymbolCorrelation": 0.5,
+      "candidates": "直接套用 v1 的 12 個趨勢規則（trendStates）算出持有狀態，收盤後決定、下一筆收盤成交，所以候選之間的相關和真實流程相近。",
+      "holdExposureShare": 0.6,
+      "notionalMinor": 1600000,
+      "dailyExcess": "round(notionalMinor * (候選當日是否持有 - holdExposureShare) * 當日報酬)，四檔加總。持有狀態只用過去的價格，所以每日期望值正好是 0。",
+      "costs": "不計成本。真實的候選付的成本比持有多，真正沒有優勢時期望值會低於 0，誤判率只會更低；這裡校正的是最不利的邊界。"
+    },
+    "falsePositiveRate": { "minimum": 0.03, "maximum": 0.07 },
+    "knownEdge": {
+      "candidateId": "trend-sma-60-every-20-volfilter-on",
+      "rule": "同一批模擬，每天固定加上一筆金額給這個候選，其他候選不變。金額 = 年化比率 * 四檔部位合計 64,000 元 / 250 天。",
+      "annualEdgePercents": [2, 5, 10, 20],
+      "detectionRate": "檢定判定過關，而且挑中的就是這個候選。",
+      "minimumDetectionRateAtLargestEdge": 0.8
+    },
+    "reproducibilityPrefix": 100,
+    "reproducibilityPrefixRule": "結果檔另記前 100 次模擬的計數；CI 只重跑這 100 次並逐項比對，完整 4000 次由 npm run paper:luck-check:calibrate 重跑。"
+  },
+  "outcomes": {
+    "PASSED": "過關，可以排進前瞻觀察。",
+    "NOT_DISTINGUISHABLE_FROM_LUCK": "分不出是不是運氣，不建議進前瞻。這是正常結果，結束碼 0。",
+    "NOT_EVALUABLE": "天數不足，不可進前瞻。"
+  }
+}
